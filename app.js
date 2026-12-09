@@ -1,7 +1,8 @@
 import {types} from './inventory.js';
 import {setupWizard} from './photo-wizard.js';
+import {assetUrl} from './asset-url.js';
 import {measureTree,setTreeGap,heightProfile,setTreeHeight} from './dimensions.js';
-import {loadProject,saveProject,clampPoint,shuffleTree,layoutIssues,bodyCenterOffset} from './model.js';
+import {initialItems,initialSettings,loadProject,saveProject,clampPoint,shuffleTree,layoutIssues,bodyCenterOffset} from './model.js';
 import {icons} from './icons.js';
 import {createScene} from './scene.js';
 import {renderPlan,downloadKit} from './plan.js';
@@ -31,7 +32,8 @@ function persist(keepUndo=false,source=null){
   if(source!=='radius')radiusSource=null;
   if(!keepUndo){previous=null;$('undo').hidden=true;}
   if(settings.customSet){wizard?.saveLayout();return true;}
-  const saved=saveProject(items,settings);
+  wizard?.saveExample(items,settings);
+  const saved=globalThis.PODVES_MANUAL_ONLY || saveProject(items,settings);
   if(!saved)notify('Браузер не смог сохранить изменения на устройстве.');
   return saved;
 }
@@ -103,7 +105,7 @@ function refresh(){
   $('item-id').textContent='№ '+pad(selected);
   $('item-name').textContent=name;
   $('edit-composition').hidden=!settings.customSet;
-  $('current-img').src=types[item.type].thumb || './thumbs/'+item.type+'.png';
+  $('current-img').src=types[item.type].thumb || assetUrl('./thumbs/'+item.type+'.png');
   for(const key of ['x','z','drop','drop-slider'])$(key).disabled=Boolean(item.pinned);
   $('item-id').textContent+=(item.pinned?' · Верхушка закреплена':'');
   $('instance').replaceChildren(...group.map((o,i)=>new Option('№ '+pad(o.id)+' · '+(i+1)+' из '+group.length,o.id,false,o.id===selected)));
@@ -155,7 +157,7 @@ function gallery(){
       const count=document.createElement('span');count.className='type-count';count.textContent='× '+groups.get(key).length;
       button.firstElementChild.append(count);button.lastElementChild.textContent=types[key].name;return button;
     }));
-  }else $('rack').innerHTML=shown.map(key=>'<button class="card" data-type="'+key+'" aria-pressed="'+(key===picked().type)+'"><span class="card-art"><img src="./thumbs/'+key+'.png" alt=""><span class="type-count">× '+groups.get(key).length+'</span></span><span class="card-copy">'+types[key].name+'</span></button>').join('');
+  }else $('rack').innerHTML=shown.map(key=>'<button class="card" data-type="'+key+'" aria-pressed="'+(key===picked().type)+'"><span class="card-art"><img src="'+assetUrl('./thumbs/'+key+'.png')+'" alt=""><span class="type-count">× '+groups.get(key).length+'</span></span><span class="card-copy">'+types[key].name+'</span></button>').join('');
   $('rack').scrollLeft=0;requestAnimationFrame(rackArrows);
 }
 function rackArrows(){const rack=$('rack');$('prev').disabled=rack.scrollLeft<3;$('next').disabled=rack.scrollLeft+rack.clientWidth>=rack.scrollWidth-3;}
@@ -286,7 +288,7 @@ $('close').onclick=()=>dialog.close();
 dialog.onclick=e=>{if(e.target===dialog){const box=dialog.getBoundingClientRect();if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)dialog.close()}};
 $('photo').onclick=()=>{
   if(settings.customSet){wizard.reviewPhoto(picked().photoId || picked().batchId);return;}
-  openDialog('Украшения на фотографии','<p>Нажмите на номер, чтобы выбрать это украшение в конструкторе.</p><div class="photo-map"><img src="./reference.jpg" alt="Исходный набор украшений на столе">'+items.map(o=>'<button aria-label="№ '+o.id+' '+types[o.type].name+'" aria-pressed="'+(o.id===selected)+'" data-id="'+o.id+'" style="left:'+o.u*100+'%;top:'+o.v*100+'%">'+o.id+'</button>').join('')+'</div>');
+  openDialog('Украшения на фотографии','<p>Нажмите на номер, чтобы выбрать это украшение в конструкторе.</p><div class="photo-map"><img src="'+assetUrl('./reference.jpg')+'" alt="Исходный набор украшений на столе">'+items.map(o=>'<button aria-label="№ '+o.id+' '+types[o.type].name+'" aria-pressed="'+(o.id===selected)+'" data-id="'+o.id+'" style="left:'+o.u*100+'%;top:'+o.v*100+'%">'+o.id+'</button>').join('')+'</div>');
   $('dialog-body').onclick=e=>{if(e.target.dataset.id){select(e.target.dataset.id);dialog.close()}};
 };
 dialog.onclose=()=>{$('dialog-body').onclick=null};
@@ -380,4 +382,4 @@ function activate(project){
   $('filter').value='all';
   gallery();tab('scene');
 }
-wizard=await setupWizard({example:loadProject,activate,onNotice:notify});
+wizard=await setupWizard({example:()=>globalThis.PODVES_MANUAL_ONLY?{items:initialItems(),settings:{...initialSettings}}:loadProject(),activate,onNotice:notify});

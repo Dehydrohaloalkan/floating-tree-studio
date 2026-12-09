@@ -1,4 +1,5 @@
 import './vendor/jspdf-4.2.1.min.js';
+import {assetUrl} from './asset-url.js';
 
 const units = value=>Number(value.toFixed(3)).toLocaleString('ru-RU',{useGrouping:false});
 const idText = id=>String(id).padStart(2,'0');
@@ -6,7 +7,7 @@ const idText = id=>String(id).padStart(2,'0');
 const tileWidth=188, tileHeight=236, trimX=11, trimY=27;
 
 async function asset(path) {
-  const response = await fetch(new URL(path,import.meta.url));
+  const response = await fetch(assetUrl(path));
   if (!response.ok) throw new Error('Не удалось загрузить файл комплекта: '+path);
   return new Uint8Array(await response.arrayBuffer());
 }

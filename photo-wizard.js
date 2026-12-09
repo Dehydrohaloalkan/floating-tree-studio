@@ -1,9 +1,11 @@
+import {downloadProjectFile,readProjectFile} from './project-file.js';
 import {shapes,manualEntry,batchThumbnail} from './manual-batches.js';
 import {openDraftStore} from './draft-store.js';
 import {recognitionEndpoint} from './recognition-endpoint.js';
 import {initialSettings,photoTiers,shuffleTree} from './model.js';
 
 const $ = id => document.getElementById(id);
+const manualOnly = globalThis.PODVES_MANUAL_ONLY === true;
 const escape = value => String(value).replace(/[&<>"']/g,char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const option = (value,label,chosen) => '<option value="'+escape(value)+'"'+(chosen?' selected':'')+'>'+escape(label)+'</option>';
 const cm = value => value.toLocaleString('ru-RU',{maximumFractionDigits:1});
@@ -78,11 +80,12 @@ export async function setupWizard({example,activate,onNotice}) {
     store=await openDraftStore();
     const loaded=await store.read();
     stored=loaded.draft;images=loaded.images;
-  } catch { storageFailure=true; }
+  } catch { store=null;storageFailure=true; }
   let legacy=false;
-  try {legacy=Boolean(localStorage.getItem('podves-tree-project-v2')||localStorage.getItem('podves-tree-project-v1'));} catch {}
-  const draft=stored || {step:1,example:legacy,photos:[],nextId:1,photoId:null,topId:null,revision:0,layout:null};
+  try {legacy=!globalThis.PODVES_MANUAL_ONLY && Boolean(localStorage.getItem('podves-tree-project-v2')||localStorage.getItem('podves-tree-project-v1'));} catch {}
+  let draft=stored || {step:1,example:legacy,photos:[],nextId:1,photoId:null,topId:null,revision:0,layout:null};
   draft.batches??=[];
+  const savedExample=()=>draft.exampleProject || example();
   const sources=()=>[...draft.photos,...draft.batches];
   let busy=false,placing=false,activeMark=draft.activeMark ?? null,transient='',savedWrites=0,saveIssue='';
   function paintMessage() {
@@ -124,6 +127,7 @@ export async function setupWizard({example,activate,onNotice}) {
     $('download').hidden=!editing;
     $('switch-set').textContent=draft.example ? 'Мой набор' : 'Открыть пример';
     $('switch-set').disabled=busy;
+    $('export-project').disabled=busy;$('import-project').disabled=busy;
     panel.hidden=editing;
     for(const button of wizard.querySelectorAll('[data-step]')) {
       const n=Number(button.dataset.step);
@@ -153,17 +157,22 @@ export async function setupWizard({example,activate,onNotice}) {
   function bind(id,handler) {$(id).onclick=handler;}
   function uploadPage() {
     const entries=draft.photos.map((p,i)=>'<li class="wiz-photo"><img alt="" src="'+images.get(p.id)+'"><span>Фото '+(i+1)+' · '+escape(p.name)+'</span><button type="button" class="button plain" data-remove="'+p.id+'">Убрать фото</button></li>').join('');
-    page('Соберите свой набор','Добавьте фотографии, одинаковые игрушки вручную или совместите оба способа.',
-      '<div class="source-columns"><section><h2>Добавить по фотографиям</h2><p>Снимите игрушки отдельно друг от друга. Для нескольких кадров используйте общий образец размера.</p>'+
-      '<label class="wiz-file">Добавить одно или несколько фото<input id="my-files" type="file" accept="image/*" multiple></label>'+
-      '<ul class="wiz-photos">'+entries+'</ul></section><section id="manual-entry"></section></div><div class="wiz-actions">'+
+    const photoInput=manualOnly ? '' : '<h2>Добавить по фотографиям</h2><p>Снимите игрушки отдельно друг от друга. Для нескольких кадров используйте общий образец размера.</p>'+
+      '<label class="wiz-file">Добавить одно или несколько фото<input id="my-files" type="file" accept="image/*" multiple></label>';
+    const photoSection=photoInput||entries ? '<section>'+photoInput+(manualOnly?'<h2>Фото из проекта</h2>':'')+'<ul class="wiz-photos">'+entries+'</ul></section>' : '';
+    const portableDownload=manualOnly ? '' : '<a class="button plain" href="./manual.html" download="Парящая ёлка.html">Скачать автономную версию</a>';
+    page('Соберите свой набор',manualOnly ? 'Добавьте игрушки вручную или загрузите сохранённый проект.' : 'Добавьте фотографии, одинаковые игрушки вручную или совместите оба способа.',
+      '<div'+(photoSection?' class="source-columns"':'')+'>'+photoSection+'<section id="manual-entry"></section></div><div class="wiz-actions">'+
       primary('review',draft.photos.length?'Перейти к разметке':'Проверить экземпляры')+
-      (!draft.photos.length&&included().length?secondary('manual-top','К выбору верхушки'):'')+'</div>');
+      (!draft.photos.length&&included().length?secondary('manual-top','К выбору верхушки'):'')+portableDownload+'</div>');
     manualEntry({draft,host:$('manual-entry'),save,changed:()=>{touch();show();},escape,option,busy});
     if($('manual-top'))bind('manual-top',()=>go(3));
-    $('my-files').disabled=busy;
     $('review').disabled=busy||!sources().length;
-    $('my-files').onchange=async e=>{
+    if(!manualOnly) {
+      $('my-files').disabled=busy;
+      $('my-files').onchange=addFiles;
+    }
+    async function addFiles(e) {
       const files=[...e.target.files];
       if(!files.length)return;
       busy=true;transient='Подготавливаем фотографии…';show();
@@ -180,7 +189,7 @@ export async function setupWizard({example,activate,onNotice}) {
         } catch(err) {errors.push(file.name+' — '+err.message);}
       }
       busy=false;transient=errors.join(' ');show();
-    };
+    }
     for(const button of panel.querySelectorAll('[data-remove]')) {
       button.disabled=busy;
       button.onclick=()=>{
@@ -255,7 +264,7 @@ export async function setupWizard({example,activate,onNotice}) {
   function reviewPage() {
     if(currentPhoto()?.manual){manualReview();return;}
     const p=currentPhoto(), m=p.marks.find(item=>item.id===activeMark)||p.marks[0];
-    const pending=draft.photos.filter(photo=>!photo.marks.length && photo.status!=='ready');
+    const pending=manualOnly ? [] : draft.photos.filter(photo=>!photo.marks.length && photo.status!=='ready');
     const boxes=p.marks.map(mark=>'<button type="button" class="wiz-box'+(mark.excluded?' excluded':'')+(placing?' placing':'')+'" data-mark="'+mark.id+'" aria-label="Выбрать украшение № '+mark.id+'" aria-pressed="'+(m===mark)+'" style="left:'+mark.x*100+'%;top:'+mark.y*100+'%;width:'+mark.width*100+'%;height:'+mark.height*100+'%"><span>'+mark.id+'</span></button>').join('');
     const availableDuplicates=originals().filter(other=>!p.marks.includes(other));
     const usedAsOriginal=m && draft.photos.some(photo=>photo.marks.some(mark=>mark.duplicateOf===m.id));
@@ -276,12 +285,12 @@ export async function setupWizard({example,activate,onNotice}) {
     const scale=p.marks.length?'<h3>Масштаб снимка</h3><div class="wiz-fields"><label>Образец<select id="ref-mark">'+option('','Оценить по фото',!p.reference)+markOptions(p.marks,p.reference)+'</select></label>'+
       '<label>Ширина образца, см<input type="number" id="ref-size" min=".1" max="100" step=".1" value="'+p.referenceCm+'" '+(p.reference?'':'disabled')+'></label></div>'+
       '<p class="wiz-help">Без образца принимаем ширину самой широкой игрушки за 8 см. Общий образец можно связать с игрушкой на другом снимке.</p>':'';
-    page('Разметка и размеры','Для авторазметки выбранные снимки будут отправлены в DeepSeek. Проверьте найденные рамки или добавьте игрушки вручную.',
+    page('Разметка и размеры',manualOnly ? 'Проверьте размеры и рамки игрушек на сохранённом снимке.' : 'Для авторазметки выбранные снимки будут отправлены в DeepSeek. Проверьте найденные рамки или добавьте игрушки вручную.',
       '<div class="wiz-split"><div><label>Фото или партия<select id="edit-photo">'+photoOptions()+'</select></label>'+
       '<div class="wiz-canvas" id="wiz-map"><img alt="Игрушки на выбранном снимке" src="'+images.get(p.id)+'">'+boxes+'</div></div>'+
       '<div class="wiz-tools">'+(p.error?'<p role="status">'+escape(p.error)+'</p>':'')+
       '<div class="wiz-actions">'+(pending.length?primary('recognize','Распознать '+(pending.length>1?'фото ('+pending.length+')':'фото')):'')+
-      (!p.marks.length&&!pending.includes(p)?secondary('retry-recognize','Повторить распознавание'):'')+secondary('add-mark','Добавить игрушку')+'</div>'+
+      (!manualOnly&&!p.marks.length&&!pending.includes(p)?secondary('retry-recognize','Повторить распознавание'):'')+secondary('add-mark','Добавить игрушку')+'</div>'+
       attrs+scale+(!p.marks.length?secondary('empty','На фото нет игрушек'):'')+'</div></div>'+
       '<p class="wiz-readout">В ёлке '+included().length+' из '+originals().length+' размеченных игрушек.</p>'+
       '<div class="wiz-actions">'+secondary('prev-step','К набору')+primary('next-step','К выбору верхушки')+'</div>');
@@ -408,11 +417,55 @@ export async function setupWizard({example,activate,onNotice}) {
       }
     });
   }
+  const filesMenu=$('project-files'),fileStatus=$('file-status');
+  $('export-project').onclick=()=>{
+    if(busy)return;
+    try {
+      draft.activeMark=activeMark;
+      downloadProjectFile(draft,images,savedExample());
+      fileStatus.textContent='Файл проекта готов к скачиванию.';
+    }catch{fileStatus.textContent='Не удалось сохранить файл проекта.';}
+  };
+  $('import-project').onchange=async e=>{
+    const file=e.target.files[0];e.target.value='';
+    if(!file||busy)return;
+    busy=true;fileStatus.textContent='Проверяем файл…';
+    $('editor').inert=true;wizard.inert=true;
+    const toolbar=$('switch-set').parentElement;
+    const controls=[...toolbar.querySelectorAll('button,input')];
+    const disabled=controls.map(el=>el.disabled);
+    controls.forEach(el=>el.disabled=true);
+    let imported=false;
+    try {
+      const loaded=await readProjectFile(file);
+      if((sources().length||draft.batchForm||draft.example||draft.exampleProject) &&
+        !confirm('Заменить текущий проект данными из файла? Для сохранения текущей работы можно сначала скачать её в файл.')){
+        fileStatus.textContent='Загрузка отменена.';return;
+      }
+      if(store)await store.replace(loaded.draft,loaded.images);
+      draft=loaded.draft;images=loaded.images;activeMark=draft.activeMark;
+      transient='';placing=false;saveIssue='';imported=true;
+      fileStatus.textContent=store?'Проект загружен.':'Проект открыт. Автосохранение в этом браузере недоступно.';
+    }catch(err){
+      fileStatus.textContent=err?.message==='conflict'?'Другая вкладка сохранила изменения. Обновите страницу перед загрузкой.':
+        err?.message || 'Не удалось загрузить файл проекта.';
+    }finally{
+      busy=false;wizard.inert=false;$('editor').inert=false;
+      controls.forEach((el,i)=>el.disabled=disabled[i]);
+      if(imported){
+        show();
+        if(draft.example)activate(savedExample());
+        else if(draft.step===4)activate(draft.layout);
+        filesMenu.open=false;
+        if(!storageFailure)onNotice('Проект загружен.');
+      }
+    }
+  };
   $('switch-set').onclick=()=>{
     if(busy)return;
     draft.example=!draft.example;
     void save();show();
-    if(draft.example)activate(example());
+    if(draft.example)activate(savedExample());
     else if(draft.step===4 && draft.layout)activate(draft.layout);
     else $('wizard-title')?.focus();
   };
@@ -420,9 +473,13 @@ export async function setupWizard({example,activate,onNotice}) {
   if(!draft.example && draft.step===4 && !draft.layout)draft.step=1;
   if(!sources().length && draft.step>1)draft.step=1;
   show();
-  if(draft.example)activate(example());
+  if(draft.example)activate(savedExample());
   else if(draft.step===4)activate(draft.layout);
   return {
+    saveExample(items,settings) {
+      draft.exampleProject={items,settings};
+      void save();
+    },
     resizeItem(id,width,height) {
       const m=known(id);
       if(!m)return;
