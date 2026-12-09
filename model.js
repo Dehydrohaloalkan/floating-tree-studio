@@ -364,36 +364,80 @@ export function photoTiers(count) {
   return tiers;
 }
 
+function scatterCustomItems(rest,tip,settings,random,radius,height) {
+  const count=rest.length;
+  const spread=Math.max(0,Math.min(100,settings.spread ?? 65))/100;
+  const flatCount=settings.flatBottom && count>=2 ? Math.max(2,Math.round(Math.sqrt(count))) : 1;
+  const phase=random()*turn, step=Math.PI*(3-Math.sqrt(5))*(random()<.5 ? -1 : 1);
+  const apex=bodyCenter(tip), bottom=tip.drop+height;
+  const poses=rest.map((item,i)=>{
+    const atBase=i>=count-flatCount;
+    const sample=i+.65+(random()-.5)*.8*spread;
+    const fraction=atBase ? 1 : Math.sqrt(sample/count);
+    const offset=bodyCenterOffset(item);
+    const lowest=bottom-item.height+offset;
+    const center=apex+fraction*(lowest-apex);
+    item.drop=round(Math.max(tip.drop+.2,center-offset));
+    return {item,angle:phase+i*step+(random()-.5)*2.8*spread};
+  });
+  const depth=Math.max(.1,...poses.map(({item})=>bodyCenter(item)-apex));
+  const tipParts=collisionParts(tip);
+  const placed=[{item:tip,r:0,parts:tipParts,widthRadius:Math.max(...tipParts.map(p=>p.radius))}];
+  for(const {item,angle} of poses){
+    const r=radius*Math.max(0,bodyCenter(item)-apex)/depth;
+    const parts=collisionParts(item);
+    const widthRadius=Math.max(...parts.map(p=>p.radius));
+    const obstacles=[];
+    for(const other of placed){
+      if(Math.abs(r-other.r)>widthRadius+other.widthRadius+.3)continue;
+      let limit=Math.max(lineRadius(other.parts,item.drop),lineRadius(parts,other.item.drop));
+      for(const a of parts)for(const b of other.parts)limit=Math.max(limit,overlapRadius(a,b));
+      if(Math.abs(r-other.r)<=limit+.3)obstacles.push({x:other.item.x,z:other.item.z,limit:limit+.3});
+    }
+    // Try nearby angles first. In a crowded design retain the least overlap
+    // and let the existing clearance check identify the affected ornaments.
+    let best=Infinity;
+    for(let trial=0;trial<72;trial++){
+      const delta=Math.ceil(trial/2)*(trial%2 ? 1 : -1)*turn/72;
+      const x=round(r*Math.cos(angle+delta)), z=round(r*Math.sin(angle+delta));
+      let cost=0;
+      for(const o of obstacles)cost+=Math.max(0,o.limit-Math.hypot(x-o.x,z-o.z))**2;
+      if(cost<best){best=cost;item.x=x;item.z=z;}
+      if(cost===0)break;
+    }
+    placed.push({item,r:Math.hypot(item.x,item.z),parts,widthRadius});
+  }
+}
+
 function arrangePhotos(items,settings,style,seed) {
   const tip = items.find(isTopStar);
   if (!tip) return {error:'Выберите украшение для верхушки.'};
   const random = randomFrom(seed);
   const rest = shuffled(items.filter(item => item !== tip),random);
-  const tiers = photoTiers(items.length);
-  const radius = Math.max(.1,getBaseRadius(settings)-.15);
+  const radius = Math.max(.01,getBaseRadius(settings)-.15);
   const gap = Number.isFinite(tip.drop) ? tip.drop : defaultTreeGap;
   const height = settings.treeHeight ?? initialSettings.treeHeight;
-  const spread = style === 'scatter' ? settings.spread / 100 : 0;
-  let index = 0;
   Object.assign(tip,{x:0,z:0,drop:gap});
-  tiers.forEach((count,k) => {
-    const final = k === tiers.length-1;
-    const phase = random()*turn;
-    const members = rest.slice(index,index+count);
-    const bottomOffset = Math.max(...members.map(item => item.height-bodyCenterOffset(item)));
-    const endCenter = height-bottomOffset;
-    members.forEach((item,i) => {
-      const level = Math.min(tiers.length,k+1+(random()-.5)*.4*spread);
-      const fraction = level/tiers.length;
+  if(style==='scatter'){
+    scatterCustomItems(rest,tip,settings,random,radius,height);
+  }else{
+    const tiers = photoTiers(items.length);
+    let index = 0;
+    tiers.forEach((count,k) => {
+      const phase = random()*turn;
+      const members = rest.slice(index,index+count);
+      const bottomOffset = Math.max(...members.map(item => item.height-bodyCenterOffset(item)));
+      const fraction = (k+1)/tiers.length;
       const r = radius*fraction;
-      const angle = phase + (i+(random()-.5)*.3*spread)*turn/count;
-      const center = bodyCenterOffset(tip) + fraction*(endCenter-bodyCenterOffset(tip));
-      const drop = style==='scatter' && settings.flatBottom && final
-        ? gap+height-item.height : gap+center-bodyCenterOffset(item);
-      Object.assign(item,{x:round(r*Math.cos(angle)), z:round(r*Math.sin(angle)), drop:round(Math.max(gap+.2,drop))});
+      const center = bodyCenterOffset(tip) + fraction*(height-bottomOffset-bodyCenterOffset(tip));
+      members.forEach((item,i) => {
+        const angle = phase+i*turn/count;
+        Object.assign(item,{x:round(r*Math.cos(angle)),z:round(r*Math.sin(angle)),
+          drop:round(Math.max(gap+.2,gap+center-bodyCenterOffset(item)))});
+      });
+      index += count;
     });
-    index += count;
-  });
+  }
   settings.layoutStyle = style;
   settings.layoutSeed = seed;
   return null;

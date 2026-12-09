@@ -353,7 +353,7 @@ function randomize(style,adjustments){
   }
   for(let i=0;i<items.length;i++)Object.assign(items[i],{x:candidate[i].x,z:candidate[i].z,drop:candidate[i].drop});
   Object.assign(settings,next);
-  if(finishLayoutChange(before)&&!tuning)notify(style==='rings'?'Готова новая расстановка кольцами.':'Готова новая рассыпь.');
+  if(finishLayoutChange(before)&&!tuning)notify(style==='rings'?'Готова новая расстановка кольцами.':'Украшения расставлены в режиме «Россыпь».');
 }
 $('shuffle').onclick=()=>randomize(settings.layoutStyle);
 for(const option of styleOptions)option.onchange=()=>randomize(option.value);
