@@ -209,7 +209,7 @@ export async function setupWizard({example,activate,onNotice}) {
     busy=true;
     for(const photo of photos) {
       draft.photoId=photo.id;activeMark=null;placing=false;
-      transient='Распознаём «'+photo.name+'»…';show();
+      transient=photo.job?'Проверяем запрос для «'+photo.name+'»…':'Отправляем «'+photo.name+'»…';show();
       try {
         const image=await recognitionImage(images.get(photo.id));
         const items=await recognizePhoto(photo,image,save,()=>{
@@ -290,7 +290,7 @@ export async function setupWizard({example,activate,onNotice}) {
       '<div class="wiz-split"><div><label>Фото или партия<select id="edit-photo">'+photoOptions()+'</select></label>'+
       '<div class="wiz-canvas" id="wiz-map"><img alt="Игрушки на выбранном снимке" src="'+images.get(p.id)+'">'+boxes+'</div></div>'+
       '<div class="wiz-tools">'+(p.error?'<p role="status">'+escape(p.error==='Failed to fetch'?'Не удалось получить ответ сервера. Фото осталось в браузере. Попробуйте ещё раз.':p.error)+'</p>':'')+
-      '<div class="wiz-actions">'+(pending.length?primary('recognize',pending.length===1 && pending[0].job?'Получить результат':'Распознать '+(pending.length>1?'фото ('+pending.length+')':'фото')):'')+
+      '<div class="wiz-actions">'+(pending.length?primary('recognize',pending.length===1 && pending[0].job?'Продолжить распознавание':'Распознать '+(pending.length>1?'фото ('+pending.length+')':'фото')):'')+
       (!manualOnly&&!p.marks.length&&!pending.includes(p)?secondary('retry-recognize','Повторить распознавание'):'')+secondary('add-mark','Добавить игрушку')+'</div>'+
       attrs+scale+(!p.marks.length?secondary('empty','На фото нет игрушек'):'')+'</div></div>'+
       '<p class="wiz-readout">В ёлке '+included().length+' из '+originals().length+' размеченных игрушек.</p>'+

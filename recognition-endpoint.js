@@ -52,18 +52,21 @@ export async function recognizePhoto(photo,image,save,onPending){
   }
   let reply=await check();
   if(reply.status===404 && reply.data.status==='unknown'){
-    if(photo.job){
-      delete photo.job;
-      throw new Error('Готовой разметки на сервере уже нет. Нажмите «Распознать фото», чтобы отправить снимок снова.');
-    }
     photo.job=job;
     await save();
     try{
-      reply=await post(endpoint,{job,image},30000);
+      reply=await post(endpoint,{job,image},180000);
       if(reply.data?.status!=='pending' && !Array.isArray(reply.data?.items) && !reply.data?.error)throw new Error();
     }catch{
       endpoint=null;
-      reply=await check();
+      // Relays can acknowledge a slow upload after the client disconnects.
+      // Poll briefly, and keep the same token even if the user retries later.
+      const grace=Date.now()+45000;
+      do{
+        reply=await check();
+        if(reply.status!==404)break;
+        await pause(2500);
+      }while(Date.now()<grace);
     }
   }
   const deadline=Date.now()+150000;
@@ -73,8 +76,8 @@ export async function recognizePhoto(photo,image,save,onPending){
     reply=await check();
   }
   if(reply.status===202)throw new Error('Фото ещё обрабатывается. Откройте проверку ещё раз, чтобы получить результат.');
+  if(reply.status===404)throw new Error('Сервер пока не подтвердил загрузку. Фото осталось в браузере. Нажмите «Продолжить распознавание».');
   delete photo.job;
-  if(reply.status===404)throw new Error('Сервер не получил снимок. Фото осталось в браузере. Попробуйте ещё раз.');
   if(reply.status!==200 || !Array.isArray(reply.data.items))throw new Error(reply.data.error || 'Сервис распознавания временно недоступен.');
   return reply.data.items;
 }
