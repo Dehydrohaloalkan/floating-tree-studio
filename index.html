@@ -5,15 +5,26 @@
 <meta name="theme-color" content="#173f35"><title>Парящая ёлка · Подвес</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%23153f36'/%3E%3Cpath d='M24 7 13 23l11 5 11-5ZM14 28l10 5 10-5M10 33l14 7 14-7' fill='none' stroke='%23bde5c6' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./wizard.css">
 <script type="module" src="./app.js"></script>
 </head>
 <body>
 <header class="top"><div class="frame top-inner">
 <div class="brand"><span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="m20 4-9 13 9 4 9-4zM12 19l-5 6 13 6 13-6-5-6M10 28l-5 4 15 7 15-7-5-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span>Подвес</div>
 <span class="brand-desc">Мастерская парящих ёлок</span>
-<div class="header-actions"><button class="button plain" id="photo" aria-label="Фото набора"><i data-i="image"></i><span>Фото набора</span></button><button class="button primary" id="download"><i data-i="download"></i><span>Скачать комплект</span></button></div>
+<div class="header-actions"><button class="button plain" id="switch-set" type="button">Открыть пример</button><button class="button plain" id="photo" aria-label="Фото набора"><i data-i="image"></i><span>Фото набора</span></button><button class="button primary" id="download"><i data-i="download"></i><span>Скачать комплект</span></button></div>
 </div></header>
-<main class="frame">
+<div class="frame" id="wizard">
+<nav class="wizard-steps" aria-label="Шаги создания ёлки">
+<button type="button" data-step="1">1. Набор</button>
+<button type="button" data-step="2">2. Проверка</button>
+<button type="button" data-step="3">3. Верхушка</button>
+<button type="button" data-step="4">4. Моя ёлка</button>
+</nav>
+<div id="wizard-panel"></div>
+<p class="wizard-message" id="wizard-message" role="status"></p>
+</div>
+<main class="frame" id="editor" hidden>
 <section class="intro"><div><h1>Парящая ёлка</h1><p>3D-конструктор подвесов и монтажной схемы</p></div>
 <div class="metrics"><div><span>Украшения</span><strong id="count">43 <small>шт.</small></strong></div><div><span>Высота от основы</span><strong id="height">—</strong></div><div><span>Лист пенопласта</span><strong id="board-size">—</strong></div><div><span>Всего лески</span><strong id="line-total">—</strong></div></div>
 </section>
@@ -49,11 +60,12 @@
 <h4>Положение отверстия</h4><div class="coords"><label><b>X</b><input id="x" type="number" step="0.1" aria-label="Координата X"><span>см</span></label><label><b>Z</b><input id="z" type="number" step="0.1" aria-label="Координата Z"><span>см</span></label></div>
 <p class="hint">От центра круга: X вправо, Z к переднему краю.</p>
 <div class="rule"></div>
+<button class="sub-action" id="edit-composition" hidden><span><i data-i="image"></i>Изменить состав набора</span><i data-i="right"></i></button>
 <button class="sub-action" id="size"><span><i data-i="ruler"></i>Размеры украшения</span><i data-i="right"></i></button>
 </div></aside>
 </div>
 <details id="conflicts" class="conflicts" hidden><summary id="conflict-summary"></summary><ul id="issues"></ul></details>
-<section class="collection"><div class="collection-head"><div class="collection-title"><h2>Коллекция украшений</h2><span id="types-count"></span></div><div class="rack-tools"><label class="filter"><i data-i="filter"></i><select id="filter" aria-label="Фильтр по форме"><option value="all">Все формы</option><option value="ball">Шары</option><option value="star">Звёзды</option><option value="finial">Луковки</option></select><i data-i="chevron"></i></label><div class="rack-arrows"><button id="prev" aria-label="Предыдущие виды"><i data-i="left"></i></button><button id="next" aria-label="Следующие виды"><i data-i="right"></i></button></div></div></div><div id="rack" aria-label="Виды украшений"></div></section>
+<section class="collection"><div class="collection-head"><div class="collection-title"><h2>Коллекция украшений</h2><span id="types-count"></span></div><div class="rack-tools"><label class="filter"><i data-i="filter"></i><select id="filter" aria-label="Фильтр по форме"><option value="all">Все формы</option><option value="ball">Шары</option><option value="star">Звёзды</option><option value="finial">Луковки</option><option value="icicle">Сосульки</option><option value="figurines">Фигурки</option></select><i data-i="chevron"></i></label><div class="rack-arrows"><button id="prev" aria-label="Предыдущие виды"><i data-i="left"></i></button><button id="next" aria-label="Следующие виды"><i data-i="right"></i></button></div></div></div><div id="rack" aria-label="Виды украшений"></div></section>
 </main>
 <dialog id="dialog"><div class="dialog-header"><h2 id="dialog-title"></h2><button class="icon-btn" id="close" aria-label="Закрыть"><i data-i="close"></i></button></div><div id="dialog-body"></div></dialog>
 <div class="toast" role="status" id="toast"></div>

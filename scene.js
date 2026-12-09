@@ -6,8 +6,51 @@ const TAU = Math.PI * 2;
 const clamp = THREE.MathUtils.clamp;
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
+function heartOutline() {
+  const path = new THREE.Shape();
+  path.moveTo(0, .28);
+  path.bezierCurveTo(-.26, .67, -.66, .35, -.45, -.01);
+  path.bezierCurveTo(-.36, -.18, -.12, -.37, 0, -.50);
+  path.bezierCurveTo(.12, -.37, .36, -.18, .45, -.01);
+  path.bezierCurveTo(.66, .35, .26, .67, 0, .28);
+  return path;
+}
+
+function snowflakeOutline() {
+  const side = [[0,.5],[.025,.47],[.025,.38],[.115,.45],[.143,.42],
+    [.026,.315],[.026,.24],[.14,.315],[.166,.279],[.035,.162],[.035,.10]];
+  const branch = side.slice(1).reverse().map(([x,y])=>[-x,y]).concat(side);
+  const points = [];
+  for (let ray=0; ray<6; ray++) {
+    const angle = -ray * TAU / 6;
+    for (const [x,y] of branch) {
+      points.push(new THREE.Vector2(x*Math.cos(angle)-y*Math.sin(angle), x*Math.sin(angle)+y*Math.cos(angle)));
+    }
+  }
+  return new THREE.Shape(points);
+}
+
+const flatOrnaments = {heart:heartOutline(), snowflake:snowflakeOutline()};
+const flatContours = Object.fromEntries(Object.entries(flatOrnaments).map(([name,path])=>[name,path.getPoints(20)]));
+
 function sculptedBody(shape) {
   if (shape.toLowerCase().includes('star')) return starBody(shape);
+  if (Object.hasOwn(flatOrnaments,shape)) {
+    const heart = shape === 'heart';
+    return new THREE.ExtrudeGeometry(flatOrnaments[shape], {
+      depth: heart ? .16 : .045, bevelEnabled:true, bevelThickness: heart ? .055 : .01,
+      bevelSize: heart ? .045 : .006, bevelSegments:3
+    });
+  }
+  if (shape === 'gift') return new THREE.BoxGeometry(1,1,1);
+  if (shape === 'bell') {
+    // Trace the clapper, inside of the bell, flared lip and outer dome in one revolution.
+    const profile = [[0,-.52],[.055,-.5],[.085,-.45],[.065,-.39],[.023,-.37],
+      [.023,.19],[.11,.22],[.17,.12],[.21,-.16],[.27,-.29],[.46,-.36],
+      [.5,-.35],[.49,-.30],[.4,-.26],[.32,-.13],[.28,.14],[.25,.27],
+      [.18,.38],[.09,.425],[0,.43]];
+    return new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),64);
+  }
   const geo = new THREE.SphereGeometry(0.5, 96, 48);
   const points = geo.attributes.position;
   for (let i = 0; i < points.count; i++) {
@@ -22,6 +65,11 @@ function sculptedBody(shape) {
       radius *= 0.94 + 0.06 * Math.cos(14 * phi + t * 1.4);
     } else if (shape === 'ribbedBall') {
       radius *= 0.938 + 0.062 * Math.cos(17 * phi + 3.5 * t);
+    } else if (shape === 'pinecone') {
+      const row = t * 7;
+      const scallop = .5 + .5*Math.cos(phi*10 + Math.floor(row)*Math.PI);
+      const scale = Math.sin(Math.PI*(row%1))**2 * (.35+.65*scallop);
+      radius *= (.74+.39*t) * (.79+.25*scale);
     }
     points.setXYZ(i, radius * Math.cos(phi), y, radius * Math.sin(phi));
   }
@@ -261,6 +309,7 @@ export function createScene(host, onSelect) {
   const metal = new THREE.MeshStandardMaterial({color: 0xc5d1cf, metalness: 0.93, roughness: 0.24});
   const cap = new THREE.CylinderGeometry(0.49, 0.52, 1, 12, 1);
   const loop = new THREE.TorusGeometry(0.38, 0.092, 6, 18);
+  const ribbon = new THREE.BoxGeometry(1,1,1);
   function appearance(type) {
     const cacheKey = type.color + type.finish;
     if (materials.has(cacheKey)) return materials.get(cacheKey);
@@ -315,6 +364,14 @@ export function createScene(host, onSelect) {
   function makeModel(item, type) {
     const root = new THREE.Group();
     const body = new THREE.Mesh(makeShape(type.shape), appearance(type));
+    if (type.shape === 'gift') {
+      for (const dimensions of [[.13,1.008,1.008],[1.008,1.008,.13]]) {
+        const band = new THREE.Mesh(ribbon,metal);
+        band.scale.set(...dimensions);
+        band.userData.itemID = item.id;
+        body.add(band);
+      }
+    }
     if (type.shape === 'ball' && type.finish === 'glitter') {
       const flecks = new THREE.Points(sparkGeometry, sparkMaterial);
       flecks.raycast = () => {};
@@ -323,10 +380,11 @@ export function createScene(host, onSelect) {
     const crown = new THREE.Mesh(cap, metal), eye = new THREE.Mesh(loop, metal);
     root.add(body, crown, eye);
     // The face of each star is visible from the initial studio camera, including either topper.
-    root.rotation.y = type.shape.toLowerCase().includes('star') ? Math.atan2(0.30, 1) : item.id * 2.4;
+    const faceCamera = type.shape.toLowerCase().includes('star') || Object.hasOwn(flatOrnaments,type.shape);
+    root.rotation.y = faceCamera ? Math.atan2(0.30, 1) : item.id * 2.4;
     for (const child of root.children) child.userData.itemID = item.id;
     objects.add(root);
-    return {root, body, crown, eye, type: item.type};
+    return {root, body, crown, eye, type: item.type, appearance: type};
   }
   function update(nextItems, nextTypes, nextSettings, nextSelected) {
     items = nextItems; types = nextTypes; settings = nextSettings; selected = nextSelected;
@@ -344,7 +402,7 @@ export function createScene(host, onSelect) {
     for (const item of items) {
       const type = types[item.type];
       let m = models.get(item.id);
-      if (!m || m.type !== item.type) {
+      if (!m || m.type !== item.type || m.appearance !== type) {
         if (m) objects.remove(m.root);
         m = makeModel(item, type);
         models.set(item.id, m);
@@ -473,11 +531,37 @@ export function createScene(host, onSelect) {
           const a=i*Math.PI/5-Math.PI/2,r=i%2?.11:.25;
           if(i===9) ctx.moveTo(r*Math.cos(a),r*Math.sin(a)); else ctx.lineTo(r*Math.cos(a),r*Math.sin(a));
         }
+      } else if (Object.hasOwn(flatContours,t.shape)) {
+        flatContours[t.shape].forEach((p,i)=>{if(i===0)ctx.moveTo(p.x,-p.y);else ctx.lineTo(p.x,-p.y);});
+        ctx.closePath();
+      } else if (t.shape === 'gift') {
+        ctx.rect(-.48,-.48,.96,.96);
+      } else if (t.shape === 'bell') {
+        ctx.moveTo(0,-.5);ctx.bezierCurveTo(.39,-.5,.19,.16,.5,.28);
+        ctx.quadraticCurveTo(.52,.38,.09,.37);ctx.bezierCurveTo(.10,.53,-.10,.53,-.09,.37);
+        ctx.quadraticCurveTo(-.52,.38,-.5,.28);ctx.bezierCurveTo(-.19,.16,-.39,-.5,0,-.5);
+      } else if (t.shape === 'pinecone') {
+        ctx.moveTo(0,-.5);ctx.bezierCurveTo(.65,-.48,.54,.22,0,.5);
+        ctx.bezierCurveTo(-.54,.22,-.65,-.48,0,-.5);
       } else if (t.shape === 'icicle' || t.shape === 'finial') {
         ctx.moveTo(0,-.5); ctx.bezierCurveTo(.62,-.24,.55,-.08,0,.5); ctx.bezierCurveTo(-.55,-.08,-.62,-.24,0,-.5);
       } else ctx.ellipse(0,0,.5,.5,0,0,TAU);
       ctx.fill('evenodd');
       ctx.clip('evenodd');
+      if (t.shape === 'gift') {
+        ctx.fillStyle='#cedbd2'; ctx.fillRect(-.06,-.5,.12,1);ctx.fillRect(-.5,-.06,1,.12);
+      } else if (t.shape === 'pinecone') {
+        ctx.lineWidth=.024; ctx.strokeStyle=tint(-.45);
+        for(let row=0;row<6;row++) {
+          const y=-.41+row*.16;
+          ctx.beginPath();
+          for(let col=-3;col<=3;col++) {
+            const x=col*.20+(row%2)*.10;
+            ctx.moveTo(x,y);ctx.quadraticCurveTo(x+.1,y+.18,x+.20,y);
+          }
+          ctx.stroke();
+        }
+      }
       if (t.finish === 'glitter') {
         ctx.fillStyle='#efffff8a';
         for (let i=0; i<65; i++) {
@@ -566,7 +650,7 @@ export function createScene(host, onSelect) {
       observer.disconnect(); controls.dispose(); disposeLines(threads);
       for(const g of shapes.values()) g.dispose();
       for(const m of materials.values()) m.dispose();
-      for(const x of [metal,cap,loop,glitter,sparkGeometry,sparkMaterial,outline,edgeMaterial,ceilingGeometry,ceilingMaterial,grid.geometry,grid.material,board.geometry,board.material]) x.dispose();
+      for(const x of [metal,cap,loop,ribbon,glitter,sparkGeometry,sparkMaterial,outline,edgeMaterial,ceilingGeometry,ceilingMaterial,grid.geometry,grid.material,board.geometry,board.material]) x.dispose();
       env?.dispose(); renderer?.dispose();
       canvas.remove(); marker.remove(); ceilingLabel.remove();
     }

@@ -1,4 +1,5 @@
 import {types} from './inventory.js';
+import {setupWizard} from './photo-wizard.js';
 import {measureTree,setTreeGap,heightProfile,setTreeHeight} from './dimensions.js';
 import {loadProject,saveProject,clampPoint,shuffleTree,layoutIssues,bodyCenterOffset} from './model.js';
 import {icons} from './icons.js';
@@ -8,15 +9,15 @@ import {renderPlan,downloadKit} from './plan.js';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString('ru-RU',{maximumFractionDigits:1});
 const pad=n=>String(n).padStart(2,'0');
-const {items,settings}=loadProject();
+let items=[],settings={},wizard;
 const styleOptions=document.querySelectorAll('input[name="layout-style"]');
 function showLayoutStyle(){
   for(const option of styleOptions)option.checked=option.value===settings.layoutStyle;
   $('flat-bottom').checked=settings.layoutStyle==='scatter' && settings.flatBottom;
 }
-const itemById=new Map(items.map(o=>[o.id,o]));
-const groups=new Map(Object.keys(types).map(type=>[type,items.filter(o=>o.type===type)]));
-const galleryOrder=['glitterIce','pearl','facetedStar','ribbedPearl','mirror','chromeFinial','spiralPearl','ribbedStar','pinkFinial','silverFinial'];
+const itemById=new Map(),groups=new Map();
+let galleryOrder=[];
+const exampleGallery=['glitterIce','pearl','facetedStar','ribbedPearl','mirror','chromeFinial','spiralPearl','ribbedStar','pinkFinial','silverFinial'];
 let heightSource=null,radiusSource=null;
 let selected=1,mode='scene',timer,previous=null;
 let swapping=false,swapFirst=null;
@@ -29,6 +30,7 @@ function persist(keepUndo=false,source=null){
   if(source!=='height')heightSource=null;
   if(source!=='radius')radiusSource=null;
   if(!keepUndo){previous=null;$('undo').hidden=true;}
+  if(settings.customSet){wizard?.saveLayout();return true;}
   const saved=saveProject(items,settings);
   if(!saved)notify('Браузер не смог сохранить изменения на устройстве.');
   return saved;
@@ -55,6 +57,7 @@ function choosePosition(id){
   if(!swapping){select(id);return;}
   const item=itemById.get(Number(id));
   if(!item)return;
+  if(item.pinned){notify('Верхушка закреплена. Выберите другое украшение.');return;}
   if(swapFirst===null || swapFirst===item.id){
     swapFirst=swapFirst===null ? item.id : null;
     select(item.id);
@@ -80,6 +83,7 @@ function showSwapMode(){
 }
 function moveHole(id,x,z){
   selected=id;
+  if(picked().pinned){refresh();return;}
   Object.assign(picked(),clampPoint(x,z,settings));
   persist();refresh();
 }
@@ -98,7 +102,10 @@ function refresh(){
   const item=picked(),group=groups.get(item.type),name=types[item.type].name;
   $('item-id').textContent='№ '+pad(selected);
   $('item-name').textContent=name;
-  $('current-img').src='./thumbs/'+item.type+'.png';
+  $('edit-composition').hidden=!settings.customSet;
+  $('current-img').src=types[item.type].thumb || './thumbs/'+item.type+'.png';
+  for(const key of ['x','z','drop','drop-slider'])$(key).disabled=Boolean(item.pinned);
+  $('item-id').textContent+=(item.pinned?' · Верхушка закреплена':'');
   $('instance').replaceChildren(...group.map((o,i)=>new Option('№ '+pad(o.id)+' · '+(i+1)+' из '+group.length,o.id,false,o.id===selected)));
   for(const key of ['x','z','drop'])$(key).value=item[key];
   const max=Math.max(160,Math.ceil(item.drop/20)*20);
@@ -137,9 +144,18 @@ function refresh(){
 }
 function gallery(){
   const filter=$('filter').value;
-  const shown=galleryOrder.filter(key=>filter==='all'||types[key].shape.toLowerCase().includes(filter));
+  const figurines=['bell','heart','gift','pinecone','snowflake'];
+  const shown=galleryOrder.filter(key=>filter==='all'||(filter==='figurines'?figurines.includes(types[key].shape):types[key].shape.toLowerCase().includes(filter)));
   $('types-count').textContent=galleryOrder.length+' видов';
-  $('rack').innerHTML=shown.map(key=>'<button class="card" data-type="'+key+'" aria-pressed="'+(key===picked().type)+'"><span class="card-art"><img src="./thumbs/'+key+'.png" alt=""><span class="type-count">× '+groups.get(key).length+'</span></span><span class="card-copy">'+types[key].name+'</span></button>').join('');
+  if(settings.customSet){
+    $('rack').replaceChildren(...shown.map(key=>{
+      const button=document.createElement('button');button.type='button';button.className='card';button.dataset.type=key;
+      button.setAttribute('aria-pressed',key===picked().type);button.innerHTML='<span class="card-art"><img alt=""></span><span class="card-copy"></span>';
+      button.querySelector('img').src=types[key].thumb;
+      const count=document.createElement('span');count.className='type-count';count.textContent='× '+groups.get(key).length;
+      button.firstElementChild.append(count);button.lastElementChild.textContent=types[key].name;return button;
+    }));
+  }else $('rack').innerHTML=shown.map(key=>'<button class="card" data-type="'+key+'" aria-pressed="'+(key===picked().type)+'"><span class="card-art"><img src="./thumbs/'+key+'.png" alt=""><span class="type-count">× '+groups.get(key).length+'</span></span><span class="card-copy">'+types[key].name+'</span></button>').join('');
   $('rack').scrollLeft=0;requestAnimationFrame(rackArrows);
 }
 function rackArrows(){const rack=$('rack');$('prev').disabled=rack.scrollLeft<3;$('next').disabled=rack.scrollLeft+rack.clientWidth>=rack.scrollWidth-3;}
@@ -158,7 +174,12 @@ function changeDrop(value){
   }
   const delta=Math.max(-Math.min(...tier.map(o=>o.drop)),
     Math.min(value-target.drop,1000-Math.max(...tier.map(o=>o.drop))));
-  tier.forEach(o=>o.drop=Math.round((o.drop+delta)*10)/10);
+  const tip=items.find(o=>o.pinned);
+  for(const o of tier){
+    if(o.pinned)continue;
+    const floor=tip?Math.max(tip.drop+.2,tip.drop+bodyCenterOffset(tip)-bodyCenterOffset(o)+.2):0;
+    o.drop=Math.round(Math.max(floor,o.drop+delta)*10)/10;
+  }
   persist();refresh();
 }
 $('drop').onchange=e=>{const n=e.target.valueAsNumber;Number.isFinite(n)?changeDrop(n):refresh()};
@@ -195,7 +216,7 @@ bindControl('spread',value=>randomize('scatter',{spread:Math.max(0,Math.min(100,
 $('flat-bottom').onchange=e=>randomize('scatter',{flatBottom:e.target.checked});
 for(const key of ['x','z'])$(key).onchange=e=>{
   const n=e.target.valueAsNumber;
-  if(Number.isFinite(n)){
+  if(Number.isFinite(n)&&!picked().pinned){
     const point={x:picked().x,z:picked().z,[key]:n};
     Object.assign(picked(),clampPoint(point.x,point.z,settings));persist();
   }
@@ -264,10 +285,12 @@ function openDialog(title,markup){
 $('close').onclick=()=>dialog.close();
 dialog.onclick=e=>{if(e.target===dialog){const box=dialog.getBoundingClientRect();if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)dialog.close()}};
 $('photo').onclick=()=>{
+  if(settings.customSet){wizard.reviewPhoto(picked().photoId || picked().batchId);return;}
   openDialog('Украшения на фотографии','<p>Нажмите на номер, чтобы выбрать это украшение в конструкторе.</p><div class="photo-map"><img src="./reference.jpg" alt="Исходный набор украшений на столе">'+items.map(o=>'<button aria-label="№ '+o.id+' '+types[o.type].name+'" aria-pressed="'+(o.id===selected)+'" data-id="'+o.id+'" style="left:'+o.u*100+'%;top:'+o.v*100+'%">'+o.id+'</button>').join('')+'</div>');
   $('dialog-body').onclick=e=>{if(e.target.dataset.id){select(e.target.dataset.id);dialog.close()}};
 };
 dialog.onclose=()=>{$('dialog-body').onclick=null};
+$('edit-composition').onclick=()=>wizard.reviewPhoto(picked().photoId || picked().batchId,picked().id);
 const field=(key,label,value,min,max)=>'<label class="dialog-row">'+label+'<span class="dialog-field"><input name="'+key+'" type="number" required step="0.1" value="'+value+'" min="'+min+'" max="'+max+'"><span>см</span></span></label>';
 const applyButton='<div class="dialog-actions"><button class="button primary" type="submit">Применить</button></div>';
 $('size').onclick=()=>{
@@ -277,7 +300,7 @@ $('size').onclick=()=>{
     ? 'Диаметр крупных шаров по вашему замеру — 8 см. Высота с креплением оценена по фото.'
     : 'Исходные размеры оценены по фото. Здесь можно ввести замеры этого экземпляра.';
   openDialog('Размеры украшения № '+pad(o.id),'<form id="size-form"><p>'+note+'</p>'+field('width',isBall?'Диаметр шара':'Ширина',o.width,.1,100)+field('height','Высота вместе с ушком',o.height,.1,150)+applyButton+'</form>');
-  $('size-form').onsubmit=e=>{e.preventDefault();const f=e.target.elements;o.width=f.width.valueAsNumber;o.height=f.height.valueAsNumber;persist();refresh();dialog.close()};
+  $('size-form').onsubmit=e=>{e.preventDefault();const f=e.target.elements;o.width=f.width.valueAsNumber;o.height=f.height.valueAsNumber;if(settings.customSet)wizard.resizeItem(o.id,o.width,o.height);persist();refresh();dialog.close()};
 };
 $('config').onclick=()=>{
   openDialog('Основа и леска','<form id="setup-form">'+field('boardWidth','Ширина листа по X',settings.boardWidth,20,200)+field('boardDepth','Глубина листа по Z',settings.boardDepth,20,200)+'<p>Круг расположен в центре листа. При уменьшении листа радиус ограничен его короткой стороной.</p>'+field('ceilingGap','От потолка до основы',settings.ceilingGap,0,1000)+'<p>Укажите 0 см, если основа прилегает к потолку. Длина лески отсчитывается от нижней стороны основы.</p>'+field('allowance','Запас на один отрезок',settings.allowance,0,100)+'<p>Запас учитывает оба узла и прибавляется к каждому подвесу. Он входит в общий расход лески.</p><label class="dialog-row">Координатная сетка<input type="checkbox" name="grid" '+(settings.grid?'checked':'')+'></label>'+applyButton+'</form>');
@@ -299,7 +322,7 @@ $('download').onclick=async()=>{
   const button=$('download'),label=button.querySelector('span');button.disabled=true;label.textContent='Собираем файлы…';
   const snapshot=items.map(o=>({...o})),cfg={...settings};
   try{
-    await downloadKit(snapshot,types,cfg,issues);notify(issues.length?'Скачан черновик. Замечания к подвесам указаны в PDF.':'Комплект макета готов к скачиванию.');
+    await downloadKit(snapshot,types,cfg,issues,settings.customSet?wizard.pdfPhotos():null);notify(issues.length?'Скачан черновик. Замечания к подвесам указаны в PDF.':'Комплект макета готов к скачиванию.');
   }catch(err){console.error(err);notify('Не удалось собрать комплект. Попробуйте скачать ещё раз.');}
   finally{button.disabled=false;label.textContent='Скачать комплект';}
 };
@@ -321,7 +344,7 @@ function randomize(style,adjustments){
     setTreeHeight(candidate,heightProfile(candidate,next),target);
   }
   const issues=layoutIssues(candidate,next);
-  if(issues.length){
+  if(issues.length && !settings.customSet){
     showLayoutStyle();
     notify('Для этой высоты и радиуса вариант не поместился. Увеличьте высоту или радиус.');
     return;
@@ -342,4 +365,19 @@ $('undo').onclick=()=>{
   refresh();
   if(saved)notify('Предыдущая расстановка восстановлена.');
 };
-gallery();refresh();
+function activate(project){
+  ({items,settings}=project);
+  Object.assign(types,project.types||{});
+  itemById.clear();groups.clear();
+  for(const item of items){
+    itemById.set(item.id,item);
+    if(!groups.has(item.type))groups.set(item.type,[]);
+    groups.get(item.type).push(item);
+  }
+  galleryOrder=settings.customSet?[...groups.keys()]:exampleGallery;
+  selected=items.find(item=>item.pinned)?.id??items[0].id;
+  swapping=false;swapFirst=null;previous=null;heightSource=null;radiusSource=null;$('undo').hidden=true;
+  $('filter').value='all';
+  gallery();tab('scene');
+}
+wizard=await setupWizard({example:loadProject,activate,onNotice:notify});

@@ -20,7 +20,7 @@ const holeInset = 1.5;
 // The visible body starts below both the wire eye and the metal crown.
 export const bodyCenterOffset = item => (item.height + mountHeight(item)) / 2;
 const bodyCenter = item => item.drop + bodyCenterOffset(item);
-export const isTopStar = item => item.id === topperId && item.type === 'facetedStar';
+export const isTopStar = item => (item.photoId || item.batchId) ? item.pinned : item.id === topperId && item.type === 'facetedStar';
 
 export function getBaseRadius(settings = initialSettings) {
   const positive = (value,fallback) => Number.isFinite(value) && value>0 ? value : fallback;
@@ -350,8 +350,58 @@ function scatterPositions(recipe,settings,clearance,attempt) {
   return positions;
 }
 
+// Increasing ring populations leave each ornament a distinct hole on the base.
+export function photoTiers(count) {
+  const tiers = [];
+  let remaining = count - 1;
+  const levels = Math.max(1, Math.ceil((Math.sqrt(1 + 8 * remaining / 5) - 1) / 2));
+  for (let k = 1; k <= levels && remaining; k++) {
+    const capacity = Math.max(1, Math.round(remaining * 2 * k / ((levels-k+1)*(levels+k))));
+    const take = Math.min(remaining, capacity);
+    tiers.push(take);
+    remaining -= take;
+  }
+  return tiers;
+}
+
+function arrangePhotos(items,settings,style,seed) {
+  const tip = items.find(isTopStar);
+  if (!tip) return {error:'Выберите украшение для верхушки.'};
+  const random = randomFrom(seed);
+  const rest = shuffled(items.filter(item => item !== tip),random);
+  const tiers = photoTiers(items.length);
+  const radius = Math.max(.1,getBaseRadius(settings)-.15);
+  const gap = Number.isFinite(tip.drop) ? tip.drop : defaultTreeGap;
+  const height = settings.treeHeight ?? initialSettings.treeHeight;
+  const spread = style === 'scatter' ? settings.spread / 100 : 0;
+  let index = 0;
+  Object.assign(tip,{x:0,z:0,drop:gap});
+  tiers.forEach((count,k) => {
+    const final = k === tiers.length-1;
+    const phase = random()*turn;
+    const members = rest.slice(index,index+count);
+    const bottomOffset = Math.max(...members.map(item => item.height-bodyCenterOffset(item)));
+    const endCenter = height-bottomOffset;
+    members.forEach((item,i) => {
+      const level = Math.min(tiers.length,k+1+(random()-.5)*.4*spread);
+      const fraction = level/tiers.length;
+      const r = radius*fraction;
+      const angle = phase + (i+(random()-.5)*.3*spread)*turn/count;
+      const center = bodyCenterOffset(tip) + fraction*(endCenter-bodyCenterOffset(tip));
+      const drop = style==='scatter' && settings.flatBottom && final
+        ? gap+height-item.height : gap+center-bodyCenterOffset(item);
+      Object.assign(item,{x:round(r*Math.cos(angle)), z:round(r*Math.sin(angle)), drop:round(Math.max(gap+.2,drop))});
+    });
+    index += count;
+  });
+  settings.layoutStyle = style;
+  settings.layoutSeed = seed;
+  return null;
+}
+
 export function shuffleTree(items,settings,style = settings.layoutStyle ?? 'rings',{seed} = {}) {
   if (style !== 'rings' && style !== 'scatter') return {error:'Выберите схему «Кольца» или «Россыпь».'};
+  if (settings.customSet) return arrangePhotos(items,settings,style,seed ?? Math.floor(Math.random()*4294967296));
   if (items.length !== activeInventory.length || !items.some(isTopStar))
     return {error:'Для этой раскладки нужны 43 украшения и гранёная звезда №02.'};
   if (![settings.boardWidth, settings.boardDepth].every(v => Number.isFinite(v) && v > 0) || items.some(o => !(o.width > 0 && o.height > 0 && Number.isFinite(o.width) && Number.isFinite(o.height))))
@@ -439,12 +489,13 @@ export function layoutIssues(items,settings) {
   ordered.sort((a,b) => a.center-b.center);
   const top = ordered[0];
   if (!top) return issues;
-  if (!isTopStar(top.item)) issues.push('На вершине ' + no(top.item) + '. Поднимите гранёную звезду №02 выше остальных украшений.');
+  const wanted = settings.customSet ? 'выбранное украшение №' + settings.topId : 'гранёную звезду №02';
+  if (!isTopStar(top.item)) issues.push('На вершине ' + no(top.item) + '. Поднимите ' + wanted + ' выше остальных украшений.');
   if (top.radius > epsilon) issues.push('Отверстие верхнего украшения ' + no(top.item) + ' должно быть в центре основы (X = 0, Z = 0).');
   for (let i = 1; i < ordered.length; i++) {
     const lower = ordered[i];
     if (lower.center - top.center <= levelTolerance + epsilon)
-      issues.push(no(lower.item) + ' и ' + no(top.item) + ' делят вершину. Оставьте наверху гранёную звезду №02.');
+      issues.push(no(lower.item) + ' и ' + no(top.item) + ' делят вершину. Оставьте наверху ' + wanted + '.');
     let widest = null;
     for (let j = 0; j < i; j++) {
       const upper = ordered[j], a = upper.item, b = lower.item;

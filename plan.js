@@ -244,21 +244,21 @@ function sharedHoles(items) {
 function listCsv(items, types, settings) {
   const allowance = Number(settings.allowance) || 0;
   const rows = [['№','Украшение','X вправо от центра, см','Z к переднему краю от центра, см','От низа плиты до ушка, см','Ширина, см','Высота с ушком, см','Запас на крепление, см','Отрезок лески с запасом, см']];
-  for (const item of items) rows.push([item.id,types[item.type].name,ru(item.x),ru(item.z),ru(item.drop),ru(item.width),ru(item.height),ru(allowance),ru(item.drop+allowance)]);
+  for (const item of items) rows.push([item.id,types[item.type].name.replace(/^(?=[=+@\-\t\r])/, "'"),ru(item.x),ru(item.z),ru(item.drop),ru(item.width),ru(item.height),ru(allowance),ru(item.drop+allowance)]);
   const totals = lengths(items,allowance);
   rows.push(['','Итого, см','','',ru(totals.free),'','',ru(totals.reserve),ru(totals.total)]);
   const content = rows.map(row=>row.map(field=>'"'+String(field).replaceAll('"','""')+'"').join(';')).join('\r\n');
   return '\uFEFF'+content+'\r\n';
 }
 
-export async function downloadKit(items,types,settings,issues=[]) {
+export async function downloadKit(items,types,settings,issues=[],photos=null) {
   // Take one snapshot so that all three files describe exactly the same layout.
   const snapshot = items.map(item=>({...item}));
   const config = {...settings,baseRadius:getBaseRadius(settings),ceilingGap:settings.ceilingGap ?? 0};
   const points = snapshot.map(item=>({id:item.id,x:item.x*10,y:item.z*10}));
   const {assemblyPdf} = await import('./kit-pdf.js');
   const [pdf, {zipSync,strToU8}] = await Promise.all([
-    assemblyPdf(snapshot,types,config,labels(points,3.3,2.2,config.baseRadius*10),lengths(snapshot,Number(config.allowance)||0),sharedHoles(snapshot),issues),
+    assemblyPdf(snapshot,types,config,labels(points,3.3,2.2,config.baseRadius*10),lengths(snapshot,Number(config.allowance)||0),sharedHoles(snapshot),issues,photos),
     import('./vendor/fflate-0.8.3.js')
   ]);
   const zip = zipSync({

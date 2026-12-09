@@ -95,12 +95,12 @@ function boardTile(doc, items, settings, labels, row, col, rows, cols) {
   for (const x of [15,65,115]) doc.line(x,283,x,287);
 }
 
-function reference(doc,items,photo) {
+function reference(doc,items,photo,aspect=3/4) {
   doc.addPage();
   doc.setTextColor(20);
   text(doc,'Украшения по номерам',14,18,18);
   text(doc,'Найдите украшение на фото. Его номер указывает отверстие и строку в монтажной ведомости.',14,26,10);
-  const width=182, height=width*4/3, left=14, top=32;
+  const width=Math.min(182,244*aspect), height=width/aspect, left=(210-width)/2, top=32;
   doc.addImage(photo,'JPEG',left,top,width,height);
   doc.setDrawColor(255);
   doc.setTextColor(255);
@@ -165,8 +165,8 @@ function assembly(doc,items,types,settings,sums,duplicates) {
   }
 }
 
-export async function assemblyPdf(items,types,settings,labels,sums,duplicates,issues=[]) {
-  const [font, photo] = await Promise.all([fontData(),asset('./reference.jpg')]);
+export async function assemblyPdf(items,types,settings,labels,sums,duplicates,issues=[],photos=null) {
+  const [font, photo] = await Promise.all([fontData(),photos ? null : asset('./reference.jpg')]);
   const doc = new globalThis.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true,putOnlyUsedFonts:true,precision:5});
   doc.addFileToVFS('Assembly.ttf',font);
   doc.addFont('Assembly.ttf','Assembly','normal');
@@ -193,7 +193,9 @@ export async function assemblyPdf(items,types,settings,labels,sums,duplicates,is
       boardTile(doc,items,settings,labels,row,col,rows,cols);
     }
   }
-  reference(doc,items,photo);
+  if (photos) {
+    for (const page of photos) reference(doc,page.points,page.image,page.width/page.height);
+  } else reference(doc,items,photo);
   assembly(doc,items,types,settings,sums,duplicates);
   return new Uint8Array(doc.output('arraybuffer'));
 }

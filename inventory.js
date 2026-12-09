@@ -76,6 +76,6 @@ const roundMountRatios = new Map(inventory
   .map(item => [item.id, (item.height - item.width) / item.height]));
 
 export function mountHeight(item) {
-  const ratio = roundMountRatios.get(item.id);
+  const ratio = (item.photoId || item.batchId) ? undefined : roundMountRatios.get(item.id);
   return ratio === undefined ? Math.min(item.height * 0.16, item.width * 0.19) : item.height * ratio;
 }
