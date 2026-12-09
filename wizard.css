@@ -65,3 +65,7 @@
   #project-files{position:static}
   .file-menu{left:0;right:auto;max-width:min(100%,260px)}
 }
+
+.header-actions #config{width:auto;white-space:nowrap}
+dialog:modal,dialog::backdrop{overscroll-behavior:contain}
+dialog::backdrop{overflow:hidden}

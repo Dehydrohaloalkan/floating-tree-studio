@@ -319,13 +319,22 @@ $('size').onclick=()=>{
   $('size-form').onsubmit=e=>{e.preventDefault();const f=e.target.elements;o.width=f.width.valueAsNumber;o.height=f.height.valueAsNumber;if(settings.customSet)wizard.resizeItem(o.id,o.width,o.height);persist();refresh();dialog.close()};
 };
 $('config').onclick=()=>{
-  openDialog('Основа и леска','<form id="setup-form">'+field('boardWidth','Ширина основания по X',settings.boardWidth,20,200)+field('boardDepth','Глубина основания по Z',settings.boardDepth,20,200)+'<p>Круг расположен в центре основания. Его диаметр ограничен короткой стороной основания.</p>'+field('ceilingGap','От потолка до основы',settings.ceilingGap,0,1000)+'<p>Укажите 0 см, если основа прилегает к потолку. Длина лески отсчитывается от нижней стороны основы.</p>'+field('allowance','Запас на один отрезок',settings.allowance,0,100)+'<p>Запас учитывает оба узла и прибавляется к каждому подвесу. Он входит в общий расход лески.</p><label class="dialog-row">Координатная сетка<input type="checkbox" name="grid" '+(settings.grid?'checked':'')+'></label>'+applyButton+'</form>');
-  $('setup-form').onsubmit=e=>{
+  openDialog('Настройки','<form id="setup-form">'+field('boardWidth','Ширина основания по X',settings.boardWidth,20,200)+field('boardDepth','Глубина основания по Z',settings.boardDepth,20,200)+field('baseRadius','Радиус круга с подвесами',settings.baseRadius,.1,100)+'<p>Круг расположен в центре основания. Его диаметр ограничен короткой стороной основания.</p>'+field('ceilingGap','От потолка до основы',settings.ceilingGap,0,1000)+'<p>Укажите 0 см, если основа прилегает к потолку. Длина лески отсчитывается от нижней стороны основы.</p>'+field('allowance','Запас на один отрезок',settings.allowance,0,100)+'<p>Запас учитывает оба узла и прибавляется к каждому подвесу. Он входит в общий расход лески.</p><label class="dialog-row">Координатная сетка<input type="checkbox" name="grid" '+(settings.grid?'checked':'')+'></label>'+applyButton+'</form>');
+  const form=$('setup-form'),fields=form.elements;
+  function updateRadiusLimit(){
+    const limit=Math.floor(Math.min(fields.boardWidth.valueAsNumber,fields.boardDepth.valueAsNumber)*5)/10;
+    if(!Number.isFinite(limit) || limit<=0)return;
+    fields.baseRadius.max=limit;
+    if(fields.baseRadius.valueAsNumber>limit)fields.baseRadius.value=limit;
+  }
+  updateRadiusLimit();
+  fields.boardWidth.onchange=fields.boardDepth.onchange=updateRadiusLimit;
+  form.onsubmit=e=>{
     e.preventDefault();
     const f=e.target.elements;
     const boardWidth=f.boardWidth.valueAsNumber,boardDepth=f.boardDepth.valueAsNumber;
     const oldRadius=settings.baseRadius;
-    const baseRadius=Math.min(oldRadius,Math.floor(Math.min(boardWidth,boardDepth)*5)/10);
+    const baseRadius=Math.min(f.baseRadius.valueAsNumber,Math.floor(Math.min(boardWidth,boardDepth)*5)/10);
     Object.assign(settings,{boardWidth,boardDepth,ceilingGap:f.ceilingGap.valueAsNumber,allowance:f.allowance.valueAsNumber,grid:f.grid.checked});
     if(baseRadius!==oldRadius){
       scaleBaseRadius(baseRadius,items.map(o=>({x:o.x/oldRadius,z:o.z/oldRadius})));

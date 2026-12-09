@@ -125,6 +125,7 @@ export async function setupWizard({example,activate,onNotice}) {
     $('photo').querySelector('span').textContent=draft.example?'Фото набора':'Состав набора';
     $('photo').setAttribute('aria-label',draft.example?'Фото набора':'Состав набора');
     $('download').hidden=!editing;
+    $('config').hidden=!editing;
     $('switch-set').textContent=draft.example ? 'Мой набор' : 'Открыть пример';
     $('switch-set').disabled=busy;
     $('export-project').disabled=busy;$('import-project').disabled=busy;
@@ -285,7 +286,7 @@ export async function setupWizard({example,activate,onNotice}) {
     const scale=p.marks.length?'<h3>Масштаб снимка</h3><div class="wiz-fields"><label>Образец<select id="ref-mark">'+option('','Оценить по фото',!p.reference)+markOptions(p.marks,p.reference)+'</select></label>'+
       '<label>Ширина образца, см<input type="number" id="ref-size" min=".1" max="100" step=".1" value="'+p.referenceCm+'" '+(p.reference?'':'disabled')+'></label></div>'+
       '<p class="wiz-help">Без образца принимаем ширину самой широкой игрушки за 8 см. Общий образец можно связать с игрушкой на другом снимке.</p>':'';
-    page('Разметка и размеры',manualOnly ? 'Проверьте размеры и рамки игрушек на сохранённом снимке.' : 'Для авторазметки выбранные снимки будут отправлены в DeepSeek. Проверьте найденные рамки или добавьте игрушки вручную.',
+    page('Разметка и размеры',manualOnly ? 'Проверьте размеры и рамки игрушек на сохранённом снимке.' : 'Для авторазметки выбранные снимки будут отправлены в OpenAI. Проверьте найденные рамки или добавьте игрушки вручную.',
       '<div class="wiz-split"><div><label>Фото или партия<select id="edit-photo">'+photoOptions()+'</select></label>'+
       '<div class="wiz-canvas" id="wiz-map"><img alt="Игрушки на выбранном снимке" src="'+images.get(p.id)+'">'+boxes+'</div></div>'+
       '<div class="wiz-tools">'+(p.error?'<p role="status">'+escape(p.error)+'</p>':'')+
