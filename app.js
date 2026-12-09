@@ -177,10 +177,24 @@ function changeDrop(value){
   const delta=Math.max(-Math.min(...tier.map(o=>o.drop)),
     Math.min(value-target.drop,1000-Math.max(...tier.map(o=>o.drop))));
   const tip=items.find(o=>o.pinned);
-  for(const o of tier){
-    if(o.pinned)continue;
-    const floor=tip?Math.max(tip.drop+.2,tip.drop+bodyCenterOffset(tip)-bodyCenterOffset(o)+.2):0;
-    o.drop=Math.round(Math.max(floor,o.drop+delta)*10)/10;
+  const original=tier.map(o=>o.drop);
+  function move(fraction){
+    tier.forEach((o,i)=>{
+      if(o.pinned)return;
+      const floor=tip?Math.max(tip.drop+.2,tip.drop+bodyCenterOffset(tip)-bodyCenterOffset(o)+.2):0;
+      o.drop=fraction===0 ? original[i] : roundCm(Math.max(floor,original[i]+delta*fraction));
+    });
+  }
+  move(1);
+  if(settings.layoutStyle==='rings' && $('tier-shift').checked && layoutIssues(items,settings).length){
+    let low=0,high=1;
+    for(let i=0;i<14;i++){
+      const mid=(low+high)/2;
+      move(mid);
+      if(layoutIssues(items,settings).length)high=mid;else low=mid;
+    }
+    move(low);
+    notify('Достигнута граница свободного хода яруса.');
   }
   persist();refresh();
 }
@@ -341,12 +355,14 @@ function randomize(style,adjustments){
   if(problem?.error){
     showLayoutStyle();notify(problem.error);return;
   }
-  setTreeGap(candidate,gap);
-  if(Number.isFinite(target) && Math.abs(measureTree(candidate).height-target)>.09){
-    setTreeHeight(candidate,heightProfile(candidate,next),target);
+  if(!next.customSet){
+    setTreeGap(candidate,gap);
+    if(Number.isFinite(target) && Math.abs(measureTree(candidate).height-target)>.09){
+      setTreeHeight(candidate,heightProfile(candidate,next),target);
+    }
   }
   const issues=layoutIssues(candidate,next);
-  if(issues.length && !settings.customSet){
+  if(issues.length){
     showLayoutStyle();
     notify('Для этой высоты и радиуса вариант не поместился. Увеличьте высоту или радиус.');
     return;

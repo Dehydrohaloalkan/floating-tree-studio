@@ -364,90 +364,162 @@ export function photoTiers(count) {
   return tiers;
 }
 
-function scatterCustomItems(rest,tip,settings,random,radius,height) {
+// On a fixed circle of latitude each pair's required horizontal clearance
+// translates to a minimum angular separation by the cosine rule.
+function spaceScatterAngles(poses,clearance,catalog) {
+  const constraints=[];
+  for(const [i,p] of poses.entries()){
+    p.parts=collisionParts(p.item,catalog);
+    const start=constraints.length;
+    for(let j=0;j<i;j++){
+      const q=poses[j];
+      if(Math.abs(p.r-q.r)>(p.item.width+q.item.width)/2+clearance)continue;
+      let limit=Math.max(lineRadius(p.parts,q.item.drop),lineRadius(q.parts,p.item.drop));
+      for(const a of p.parts)for(const b of q.parts)limit=Math.max(limit,overlapRadius(a,b));
+      limit+=clearance; // Includes rounding both holes to the nearest millimetre.
+      if(limit<=Math.abs(p.r-q.r))continue;
+      if(limit>=p.r+q.r)return false;
+      const cosine=(p.r*p.r+q.r*q.r-limit*limit)/(2*p.r*q.r);
+      constraints.push({p,q,angle:Math.acos(Math.min(1,Math.max(-1,cosine)))});
+    }
+    const neighbours=constraints.slice(start);
+    const preferred=p.angle;
+    let best=Infinity;
+    for(let trial=0;trial<72;trial++){
+      const offset=Math.ceil(trial/2)*(trial%2 ? 1 : -1)*turn/72;
+      const angle=preferred+offset;
+      let cost=0;
+      for(const edge of neighbours){
+        const diff=angle-edge.q.angle;
+        const arc=Math.abs(diff-turn*Math.round(diff/turn));
+        cost+=Math.max(0,edge.angle-arc)**2;
+      }
+      if(cost<best){best=cost;p.angle=angle;}
+      if(!cost)break;
+    }
+  }
+  for(let pass=0;pass<110;pass++){
+    let worst=0;
+    for(const {p,q,angle} of constraints){
+      const difference=p.angle-q.angle;
+      const arc=difference-turn*Math.round(difference/turn);
+      const shortfall=angle-Math.abs(arc);
+      if(shortfall<=0)continue;
+      worst=Math.max(worst,shortfall);
+      const shift=(shortfall+.0001)*Math.sign(arc||1)*.52;
+      p.angle+=shift;q.angle-=shift;
+    }
+    if(worst<.0005)break;
+  }
+  for(const {item,r,angle} of poses){
+    item.x=round(r*Math.cos(angle));item.z=round(r*Math.sin(angle));
+  }
+  return true;
+}
+
+function scatterCustomItems(rest,tip,settings,random,radius,height,clearance,catalog,compactness) {
   const count=rest.length;
   const spread=Math.max(0,Math.min(100,settings.spread ?? 65))/100;
   const flatCount=settings.flatBottom && count>=2 ? Math.max(2,Math.round(Math.sqrt(count))) : 1;
   const phase=random()*turn, step=Math.PI*(3-Math.sqrt(5))*(random()<.5 ? -1 : 1);
   const apex=bodyCenter(tip), bottom=tip.drop+height;
-  // Reserve space around the pinned ornament before sampling the cone by area.
-  const inner=Math.min(.8,((tip.width+Math.max(0,...rest.map(item=>item.width)))/2+.4)/radius);
-  const poses=rest.map((item,i)=>{
+  if(compactness && !customRings(rest,tip,random,radius,height,clearance))return false;
+  const tipClearance=(tip.width/2+clearance)/radius;
+  const verticalGap=tipClearance*(height-tip.height);
+  const inner=Math.min(.8,verticalGap>=rest[0].height ? tipClearance : tipClearance+rest[0].width/(2*radius));
+  const poses=[{item:tip,r:0,angle:0}];
+  for(const [i,item] of rest.entries()){
     const atBase=i>=count-flatCount;
-    const sample=i+.65+(random()-.5)*.8*spread;
-    const fraction=atBase ? 1 : Math.sqrt(inner*inner+(1-inner*inner)*sample/count);
+    const t=(i+.5+(random()-.5)*.8*spread)/count;
+    // Sample all the way up the cone. The blend keeps more stars and balls
+    // above the middle than pure surface-area sampling on a short tree.
+    const level=atBase ? 1 : inner+(1-inner)*(.55*t+.45*Math.sqrt(t));
     const offset=bodyCenterOffset(item);
-    const lowest=bottom-item.height+offset;
-    const center=apex+fraction*(lowest-apex);
-    item.drop=round(Math.max(tip.drop+.2,center-offset));
-    return {item,angle:phase+i*step+(random()-.5)*2.8*spread};
-  });
-  const depth=Math.max(.1,...poses.map(({item})=>bodyCenter(item)-apex));
-  const tipParts=collisionParts(tip);
-  const placed=[{item:tip,r:0,parts:tipParts,widthRadius:Math.max(...tipParts.map(p=>p.radius))}];
-  for(const {item,angle} of poses){
-    const r=radius*Math.max(0,bodyCenter(item)-apex)/depth;
-    const parts=collisionParts(item);
-    const widthRadius=Math.max(...parts.map(p=>p.radius));
-    const obstacles=[];
-    for(const other of placed){
-      if(Math.abs(r-other.r)>widthRadius+other.widthRadius+.3)continue;
-      let limit=Math.max(lineRadius(other.parts,item.drop),lineRadius(parts,other.item.drop));
-      for(const a of parts)for(const b of other.parts)limit=Math.max(limit,overlapRadius(a,b));
-      if(Math.abs(r-other.r)<=limit+.3)obstacles.push({x:other.item.x,z:other.item.z,limit:limit+.3});
-    }
-    // Try nearby angles first. In a crowded design retain the least overlap
-    // and let the existing clearance check identify the affected ornaments.
-    let best=Infinity;
-    for(let trial=0;trial<72;trial++){
-      const delta=Math.ceil(trial/2)*(trial%2 ? 1 : -1)*turn/72;
-      const x=round(r*Math.cos(angle+delta)), z=round(r*Math.sin(angle+delta));
-      let cost=0;
-      for(const o of obstacles)cost+=Math.max(0,o.limit-Math.hypot(x-o.x,z-o.z))**2;
-      if(cost<best){best=cost;item.x=x;item.z=z;}
-      if(cost===0)break;
-    }
-    placed.push({item,r:Math.hypot(item.x,item.z),parts,widthRadius});
+    const center=apex+level*(bottom-item.height+offset-apex);
+    const drop=Math.max(tip.drop+.2,center-offset);
+    let angle=phase+i*step+(random()-.5)*turn*spread;
+    if(compactness)angle=Math.atan2(item.z,item.x)+(random()-.5)*.24*spread;
+    const ringRadius=compactness ? Math.hypot(item.x,item.z) : 0;
+    item.drop=round(compactness && !atBase ? drop+(item.drop-drop)*compactness : drop);
+    poses.push({item,r:bodyCenter(item)-apex,angle,ringRadius});
   }
+  const depth=Math.max(...poses.map(p=>p.r));
+  if(depth<=0)return false;
+  for(const p of poses){
+    p.r=radius*Math.max(0,p.r)/depth;
+    if(compactness && p.item!==tip)p.r+=(p.ringRadius-p.r)*compactness;
+  }
+  return spaceScatterAngles(poses,clearance,catalog);
 }
 
-function arrangePhotos(items,settings,style,seed) {
-  const tip = items.find(isTopStar);
-  if (!tip) return {error:'Выберите украшение для верхушки.'};
-  const random = randomFrom(seed);
-  const rest = shuffled(items.filter(item => item !== tip),random);
-  const radius = Math.max(.01,getBaseRadius(settings)-.15);
-  const gap = Number.isFinite(tip.drop) ? tip.drop : defaultTreeGap;
-  const height = settings.treeHeight ?? initialSettings.treeHeight;
-  Object.assign(tip,{x:0,z:0,drop:gap});
-  if(style==='scatter'){
-    scatterCustomItems(rest,tip,settings,random,radius,height);
-  }else{
-    const tiers = photoTiers(items.length);
-    let index = 0;
-    tiers.forEach((count,k) => {
-      const phase = random()*turn;
-      const members = rest.slice(index,index+count);
-      const bottomOffset = Math.max(...members.map(item => item.height-bodyCenterOffset(item)));
-      const fraction = (k+1)/tiers.length;
-      const r = radius*fraction;
-      const center = bodyCenterOffset(tip) + fraction*(height-bottomOffset-bodyCenterOffset(tip));
-      members.forEach((item,i) => {
-        const angle = phase+i*turn/count;
-        Object.assign(item,{x:round(r*Math.cos(angle)),z:round(r*Math.sin(angle)),
-          drop:round(Math.max(gap+.2,gap+center-bodyCenterOffset(item)))});
-      });
-      index += count;
-    });
+function customRings(rest,tip,random,radius,height,clearance) {
+  const rings=[];
+  const tiers=photoTiers(rest.length+1);
+  let index=0,previousEdge=tip.width/2;
+  for(const count of tiers){
+    const members=rest.slice(index,index+count);
+    const widest=Math.max(...members.map(item=>item.width));
+    const chord=count>1 ? 2*Math.sin(Math.PI/count) : Infinity;
+    const minRadius=Math.max(previousEdge+clearance,(widest+clearance)/chord);
+    if(minRadius>radius)return false;
+    rings.push({members,minRadius});
+    previousEdge=minRadius+widest/2;
+    index+=count;
   }
-  settings.layoutStyle = style;
-  settings.layoutSeed = seed;
-  return null;
+  const spare=radius-rings.at(-1).minRadius;
+  const lastOffset=Math.max(...rings.at(-1).members.map(item=>item.height-bodyCenterOffset(item)));
+  const apex=bodyCenter(tip);
+  for(const [k,{members,minRadius}] of rings.entries()){
+    const fraction=(k+1)/rings.length;
+    const r=minRadius+fraction*spare,phase=random()*turn;
+    const center=apex+fraction*(tip.drop+height-lastOffset-apex);
+    for(const [i,item] of members.entries()){
+      const angle=phase+i*turn/members.length;
+      Object.assign(item,{x:round(r*Math.cos(angle)),z:round(r*Math.sin(angle)),drop:round(center-bodyCenterOffset(item))});
+    }
+  }
+  return true;
 }
 
-export function shuffleTree(items,settings,style = settings.layoutStyle ?? 'rings',{seed} = {}) {
+function arrangePhotos(items,settings,style,seed,catalog) {
+  const tip=items.find(isTopStar);
+  if(!tip)return {error:'Выберите украшение для верхушки.'};
+  const trial=items.map(item=>({...item}));
+  const top=trial.find(isTopStar);
+  Object.assign(top,{x:0,z:0,drop:Number.isFinite(tip.drop)?tip.drop:defaultTreeGap});
+  const loose=trial.filter(item=>item!==top);
+  const radius=getBaseRadius(settings)-.08;
+  const height=settings.treeHeight ?? initialSettings.treeHeight;
+  const next={...settings,layoutStyle:style,layoutSeed:seed};
+  const random=randomFrom(seed);
+  const attempts=items.length>300 ? 4 : 32;
+  const compactStart=[0,0,.35,.65];
+  for(let attempt=0;attempt<attempts;attempt++){
+    const rest=shuffled(loose,random);
+    if(attempt%2)rest.sort((a,b)=>a.width-b.width || a.height-b.height);
+    const clearance=attempt<attempts/2 ? .4 : .16;
+    // In a narrow footprint start with separated ring slots, then stagger
+    // their heights and radii before solving the angular constraints.
+    if(attempt===12)compactStart[3]=.82;
+    const compactness=compactStart[attempt%4];
+    if(rest.length){
+      const placed=style==='scatter' ? scatterCustomItems(rest,top,next,random,radius,height,clearance,catalog,compactness)
+        : customRings(rest,top,random,radius,height,clearance);
+      if(!placed)continue;
+    }
+    if(trial.some(item=>item.drop<top.drop || item.drop>1000 || item.drop+item.height>top.drop+height+.051))continue;
+    if(layoutIssues(trial,next,catalog).length)continue;
+    for(const [i,{x,z,drop}] of trial.entries())Object.assign(items[i],{x,z,drop});
+    Object.assign(settings,{layoutStyle:style,layoutSeed:seed});
+    return null;
+  }
+  return {error:'Не удалось развести украшения и лески при радиусе '+getBaseRadius(settings).toLocaleString('ru-RU')+
+    ' см и высоте '+height.toLocaleString('ru-RU')+' см. Увеличьте основание или высоту ёлки.'};
+}
+
+export function shuffleTree(items,settings,style = settings.layoutStyle ?? 'rings',{seed,catalog=types} = {}) {
   if (style !== 'rings' && style !== 'scatter') return {error:'Выберите схему «Кольца» или «Россыпь».'};
-  if (settings.customSet) return arrangePhotos(items,settings,style,seed ?? Math.floor(Math.random()*4294967296));
+  if (settings.customSet) return arrangePhotos(items,settings,style,seed ?? Math.floor(Math.random()*4294967296),catalog);
   if (items.length !== activeInventory.length || !items.some(isTopStar))
     return {error:'Для этой раскладки нужны 43 украшения и гранёная звезда №02.'};
   if (![settings.boardWidth, settings.boardDepth].every(v => Number.isFinite(v) && v > 0) || items.some(o => !(o.width > 0 && o.height > 0 && Number.isFinite(o.width) && Number.isFinite(o.height))))
@@ -475,10 +547,10 @@ export function shuffleTree(items,settings,style = settings.layoutStyle ?? 'ring
 
 // Ball silhouettes are ellipsoids. For sculpted shapes with no measured depth,
 // check the outer cylinder from the inventory dimensions. The mount is much narrower.
-function collisionParts(item) {
+function collisionParts(item,catalog=types) {
   const mount = mountHeight(item);
   const mid = item.drop + mount;
-  const shape = types[item.type]?.shape;
+  const shape = catalog[item.type]?.shape;
   return [
     {lo:item.drop, hi:mid, radius:Math.max(item.width * 0.115, mount * 0.39), round:false},
     {lo:mid, hi:item.drop + item.height, radius:item.width / 2, round:shape === 'ball' || shape === 'ribbedBall'}
@@ -519,7 +591,7 @@ function overlapRadius(a,b) {
   return Math.max(sum(lo),sum(hi),sum((low+high)/2)) + 0.0001;
 }
 
-export function layoutIssues(items,settings) {
+export function layoutIssues(items,settings,catalog=types) {
   const issues = [], ordered = [];
   for (const item of items) {
     if (![item.x,item.z,item.drop,item.width,item.height].every(Number.isFinite) || item.drop < 0 || item.width <= 0 || item.height <= 0) {
@@ -530,7 +602,7 @@ export function layoutIssues(items,settings) {
     const edgeDistance = Math.min(settings.boardWidth/2 - Math.abs(item.x), settings.boardDepth/2 - Math.abs(item.z));
     if (radius > getBaseRadius(settings)+epsilon) issues.push('Отверстие ' + no(item) + ' выходит за окружность основания.');
     else if (edgeDistance < -epsilon) issues.push('Отверстие ' + no(item) + ' выходит за край основания.');
-    ordered.push({item, center:bodyCenter(item), radius, edge:radius + item.width/2, parts:collisionParts(item)});
+    ordered.push({item, center:bodyCenter(item), radius, edge:radius + item.width/2, parts:collisionParts(item,catalog)});
   }
   ordered.sort((a,b) => a.center-b.center);
   const top = ordered[0];

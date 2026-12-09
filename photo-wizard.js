@@ -2,7 +2,7 @@ import {downloadProjectFile,readProjectFile} from './project-file.js';
 import {shapes,manualEntry,batchThumbnail} from './manual-batches.js';
 import {openDraftStore} from './draft-store.js';
 import {recognitionEndpoint} from './recognition-endpoint.js';
-import {initialSettings,photoTiers,shuffleTree} from './model.js';
+import {initialSettings,photoTiers,shuffleTree,layoutIssues} from './model.js';
 
 const $ = id => document.getElementById(id);
 const manualOnly = globalThis.PODVES_MANUAL_ONLY === true;
@@ -333,7 +333,9 @@ export async function setupWizard({example,activate,onNotice}) {
     $('next-step').disabled=!canGo(3);
     bind('next-step',()=>go(3));
   }
+  let buildBounds=null;
   function topPage() {
+    if(buildBounds?.revision!==draft.revision)buildBounds=null;
     const marks=included(), tip=known(draft.topId)||marks[0];
     const p=sources().find(photo=>photo.marks.includes(tip));
     const dims=measurements(p,tip);
@@ -342,6 +344,8 @@ export async function setupWizard({example,activate,onNotice}) {
       '<div class="wiz-canvas"><img src="'+images.get(p.id)+'" alt="Фото с выбранной верхушкой"><div class="wiz-box" aria-pressed="true" style="left:'+tip.x*100+'%;top:'+tip.y*100+'%;width:'+tip.width*100+'%;height:'+tip.height*100+'%"><span>'+tip.id+'</span></div></div>')+
       '<div><label>Закрепить на верхушке<select id="top-mark">'+markOptions(marks,tip.id)+'</select></label>'+
       '<p>≈ '+cm(dims.width)+' × '+cm(dims.height)+' см</p>'+
+      (buildBounds?'<div class="wiz-fields"><label>Радиус основания, см<input type="number" id="build-radius" min=".1" max="100" step=".1" required value="'+buildBounds.radius+'"></label>'+
+        '<label>Высота ёлки, см<input type="number" id="build-height" min=".1" max="1000" step=".1" required value="'+buildBounds.height+'"></label></div>':'')+
       '<div class="wiz-actions">'+secondary('prev-step','К разметке')+primary('build-set','Открыть мою ёлку')+'</div></div></div>');
     $('top-mark').onchange=e=>{draft.topId=Number(e.target.value);touch();show();};
     bind('prev-step',()=>go(2));
@@ -349,6 +353,11 @@ export async function setupWizard({example,activate,onNotice}) {
       if(busy)return;
       if(draft.topId!==tip.id){draft.topId=tip.id;draft.revision++;}
       if(canGo(4)){go(4);return;}
+      if(buildBounds){
+        if(!$('build-radius').reportValidity() || !$('build-height').reportValidity())return;
+        buildBounds.radius=$('build-radius').valueAsNumber;
+        buildBounds.height=$('build-height').valueAsNumber;
+      }
       busy=true;$('build-set').disabled=true;$('top-mark').disabled=true;$('prev-step').disabled=true;
       $('switch-set').disabled=true;transient='Собираем 3D-модель…';paintMessage();
       try {
@@ -373,7 +382,7 @@ export async function setupWizard({example,activate,onNotice}) {
         const layers=photoTiers(items.length).length, maxWidth=Math.max(...items.map(item=>item.width)),maxHeight=Math.max(...items.map(item=>item.height));
         const radius=Math.min(100,Math.max(14,Math.ceil((maxWidth+1)*(layers+.5))));
         let settings={...initialSettings,customSet:true,topId:tip.id,baseRadius:radius,boardWidth:radius*2,boardDepth:radius*2,
-          treeHeight:Math.min(900,Math.max(maxHeight,Math.round((maxHeight+2)*(layers+1))))};
+          treeHeight:items.length===1 ? maxHeight : Math.min(900,Math.round(Math.max((maxHeight+2)*(layers+1),radius*2.8)))};
         const previous=draft.layout;
         const oldPositions=new Map(previous?.items.map(item=>[item.id,item])||[]);
         if(previous){
@@ -381,35 +390,31 @@ export async function setupWizard({example,activate,onNotice}) {
           const oldTip=previous.items.find(item=>item.pinned);
           if(oldTip)items.find(item=>item.pinned).drop=oldTip.drop;
         }
-        // A disabled ornament keeps its former slot. A returning ornament can reclaim it
-        // while all the other hand-edited positions stay in place.
-        draft.slots??={};
-        for(const [id,old] of oldPositions){
-          draft.slots[id]={x:old.x,z:old.z,drop:old.drop};
+        if(buildBounds){
+          settings.baseRadius=buildBounds.radius;
+          settings.boardWidth=Math.max(settings.boardWidth,buildBounds.radius*2);
+          settings.boardDepth=Math.max(settings.boardDepth,buildBounds.radius*2);
+          settings.treeHeight=buildBounds.height;
         }
-        shuffleTree(items,settings,settings.layoutStyle);
-        if(previous?.settings.topId===tip.id){
-          const occupied=new Set();
-          const pointKey=({x,z})=>x+','+z;
-          for(const item of items){
-            const old=oldPositions.get(item.id);
-            if(old){Object.assign(item,draft.slots[item.id]);occupied.add(pointKey(old));}
-          }
-          for(const item of items.filter(item=>!oldPositions.has(item.id))){
-            const prior=draft.slots[item.id];
-            if(prior && !occupied.has(pointKey(prior)))Object.assign(item,prior);
-            if(occupied.has(pointKey(item))){
-              const radius=Math.max(1,Math.hypot(item.x,item.z));
-              const angle=Math.atan2(item.z,item.x);
-              for(let i=1;i<=360;i++){
-                item.x=Math.round(radius*Math.cos(angle+i*Math.PI/180)*10)/10;
-                item.z=Math.round(radius*Math.sin(angle+i*Math.PI/180)*10)/10;
-                if(!occupied.has(pointKey(item)))break;
-              }
-            }
-            occupied.add(pointKey(item));
+        // Try the hand-edited slots as a set. A changed size or a returning
+        // ornament may invalidate them, in which case use the checked layout.
+        const slots={...draft.slots};
+        for(const [id,{x,z,drop}] of oldPositions)slots[id]={x,z,drop};
+        const problem=shuffleTree(items,settings,settings.layoutStyle,{catalog:types});
+        let restored=false;
+        if(!buildBounds && previous?.settings.topId===tip.id){
+          const saved=items.map(item=>({...item,...slots[item.id]}));
+          if(!layoutIssues(saved,settings,types).length){
+            for(const [i,{x,z,drop}] of saved.entries())Object.assign(items[i],{x,z,drop});
+            restored=true;
           }
         }
+        if(problem && !restored){
+          buildBounds={radius:settings.baseRadius,height:settings.treeHeight,revision:draft.revision};
+          busy=false;transient=problem.error;show();return;
+        }
+        draft.slots=slots;
+        buildBounds=null;
         draft.layout={revision:draft.revision,types,items,settings};
         busy=false;go(4);
       } catch {
