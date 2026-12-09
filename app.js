@@ -318,6 +318,18 @@ $('size').onclick=()=>{
   openDialog('Размеры украшения № '+pad(o.id),'<form id="size-form"><p>'+note+'</p>'+field('width',isBall?'Диаметр шара':'Ширина',o.width,.1,100)+field('height','Высота вместе с ушком',o.height,.1,150)+applyButton+'</form>');
   $('size-form').onsubmit=e=>{e.preventDefault();const f=e.target.elements;o.width=f.width.valueAsNumber;o.height=f.height.valueAsNumber;if(settings.customSet)wizard.resizeItem(o.id,o.width,o.height);persist();refresh();dialog.close()};
 };
+$('guide').onclick=()=>{
+  const manual=globalThis.PODVES_MANUAL_ONLY;
+  const source=manual ? '' : ' Можно загрузить одно или несколько фото. На шаге «Проверка» нажмите «Распознать фото».';
+  const scale=manual ? '' : ' Для размеров по фото выберите образец и укажите его измеренную ширину.';
+  openDialog('Как пользоваться','<ol class="guide-steps">'+
+    '<li><strong>Набор.</strong> Нажмите «Добавить партию» и задайте форму, цвет, размер и количество. Для другого цвета добавьте ещё одну партию.'+source+'</li>'+
+    '<li><strong>Проверка.</strong> Уточните размеры игрушек. Чтобы убрать украшение, снимите галочку «Включить в ёлку».'+scale+'</li>'+
+    '<li><strong>Верхушка.</strong> Выберите игрушку и нажмите «Открыть мою ёлку». Она останется сверху при перемешивании.</li>'+
+    '<li><strong>Моя ёлка.</strong> В «Настройках» задайте ширину и глубину основания и радиус круга. Выберите «Кольца» для ярусов или «Россыпь» для разных высот. Нажмите «Перемешать», чтобы подобрать новую расстановку.</li></ol>'+
+    '<p>Проект сохраняется в этом браузере. Чтобы передать его другому человеку, выберите «Файл проекта» → «Сохранить в файл». Получатель открывает его через «Загрузить из файла».</p>'+
+    '<p>Для сборки нажмите «Скачать комплект» в редакторе. В комплекте есть схема отверстий и длины лесок.</p>');
+};
 $('config').onclick=()=>{
   openDialog('Настройки','<form id="setup-form">'+field('boardWidth','Ширина основания по X',settings.boardWidth,20,200)+field('boardDepth','Глубина основания по Z',settings.boardDepth,20,200)+field('baseRadius','Радиус круга с подвесами',settings.baseRadius,.1,100)+'<p>Круг расположен в центре основания. Его диаметр ограничен короткой стороной основания.</p>'+field('ceilingGap','От потолка до основы',settings.ceilingGap,0,1000)+'<p>Укажите 0 см, если основа прилегает к потолку. Длина лески отсчитывается от нижней стороны основы.</p>'+field('allowance','Запас на один отрезок',settings.allowance,0,100)+'<p>Запас учитывает оба узла и прибавляется к каждому подвесу. Он входит в общий расход лески.</p><label class="dialog-row">Координатная сетка<input type="checkbox" name="grid" '+(settings.grid?'checked':'')+'></label>'+applyButton+'</form>');
   const form=$('setup-form'),fields=form.elements;

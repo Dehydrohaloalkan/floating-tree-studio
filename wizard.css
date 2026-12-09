@@ -69,3 +69,11 @@
 .header-actions #config{width:auto;white-space:nowrap}
 dialog:modal,dialog::backdrop{overscroll-behavior:contain}
 dialog::backdrop{overflow:hidden}
+
+.header-actions #guide{width:auto;white-space:nowrap}
+.guide-steps{padding-inline-start:1.45em;margin:0;line-height:1.5}
+.guide-steps li+li{margin-block-start:.65em}
+@media(min-width:601px) and (max-width:1050px){
+  .top-inner{height:auto;min-height:60px;flex-wrap:wrap;padding-block:8px;row-gap:5px}
+  .header-actions{max-width:100%;flex-wrap:wrap}
+}

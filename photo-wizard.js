@@ -1,7 +1,7 @@
 import {downloadProjectFile,readProjectFile} from './project-file.js';
 import {shapes,manualEntry,batchThumbnail} from './manual-batches.js';
 import {openDraftStore} from './draft-store.js';
-import {recognitionEndpoint} from './recognition-endpoint.js';
+import {recognizePhoto} from './recognition-endpoint.js';
 import {initialSettings,photoTiers,shuffleTree,layoutIssues} from './model.js';
 
 const $ = id => document.getElementById(id);
@@ -212,10 +212,10 @@ export async function setupWizard({example,activate,onNotice}) {
       transient='Распознаём «'+photo.name+'»…';show();
       try {
         const image=await recognitionImage(images.get(photo.id));
-        const response=await fetch(await recognitionEndpoint(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image})});
-        const data=await response.json().catch(()=>({}));
-        if(!response.ok||!Array.isArray(data.items))throw new Error(data.error||'Сервис распознавания недоступен.');
-        photo.marks=data.items.map(normalizeBox).filter(Boolean).map(m=>({...m,id:draft.nextId++}));
+        const items=await recognizePhoto(photo,image,save,()=>{
+          transient='Фото «'+photo.name+'» получено. Ждём разметку…';paintMessage();
+        });
+        photo.marks=items.map(normalizeBox).filter(Boolean).map(m=>({...m,id:draft.nextId++}));
         photo.status='ready';photo.error=photo.marks.length?'':'Украшения не найдены. Добавьте их вручную или повторите распознавание.';
         draft.revision++;
       } catch(err) {
@@ -289,8 +289,8 @@ export async function setupWizard({example,activate,onNotice}) {
     page('Разметка и размеры',manualOnly ? 'Проверьте размеры и рамки игрушек на сохранённом снимке.' : 'Для авторазметки выбранные снимки будут отправлены в OpenAI. Проверьте найденные рамки или добавьте игрушки вручную.',
       '<div class="wiz-split"><div><label>Фото или партия<select id="edit-photo">'+photoOptions()+'</select></label>'+
       '<div class="wiz-canvas" id="wiz-map"><img alt="Игрушки на выбранном снимке" src="'+images.get(p.id)+'">'+boxes+'</div></div>'+
-      '<div class="wiz-tools">'+(p.error?'<p role="status">'+escape(p.error)+'</p>':'')+
-      '<div class="wiz-actions">'+(pending.length?primary('recognize','Распознать '+(pending.length>1?'фото ('+pending.length+')':'фото')):'')+
+      '<div class="wiz-tools">'+(p.error?'<p role="status">'+escape(p.error==='Failed to fetch'?'Не удалось получить ответ сервера. Фото осталось в браузере. Попробуйте ещё раз.':p.error)+'</p>':'')+
+      '<div class="wiz-actions">'+(pending.length?primary('recognize',pending.length===1 && pending[0].job?'Получить результат':'Распознать '+(pending.length>1?'фото ('+pending.length+')':'фото')):'')+
       (!manualOnly&&!p.marks.length&&!pending.includes(p)?secondary('retry-recognize','Повторить распознавание'):'')+secondary('add-mark','Добавить игрушку')+'</div>'+
       attrs+scale+(!p.marks.length?secondary('empty','На фото нет игрушек'):'')+'</div></div>'+
       '<p class="wiz-readout">В ёлке '+included().length+' из '+originals().length+' размеченных игрушек.</p>'+

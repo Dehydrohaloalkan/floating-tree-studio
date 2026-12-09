@@ -188,7 +188,8 @@ export async function readProjectFile(file) {
 }
 
 export function downloadProjectFile(draft,images,example) {
-  const snapshot={...draft,exampleProject:example};
+  const photos=draft.photos.map(({job,...photo})=>photo);
+  const snapshot={...draft,photos,exampleProject:example};
   delete snapshot.storageVersion;
   const blob=new Blob([JSON.stringify({format,version,draft:snapshot,images:Object.fromEntries(images)})],{type:'application/json'});
   const url=URL.createObjectURL(blob),link=document.createElement('a');
