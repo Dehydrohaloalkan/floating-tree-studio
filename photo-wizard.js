@@ -32,6 +32,19 @@ async function readPhoto(file) {
   } finally { URL.revokeObjectURL(url); }
 }
 
+// Keep the larger photo for editing and printing. Send a lighter copy over the public tunnel.
+async function recognitionImage(source) {
+  if (source.length < 160000) return source;
+  const img = await imageElement(source);
+  const scale = Math.min(1,1200/Math.max(img.naturalWidth,img.naturalHeight));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1,Math.round(img.naturalWidth*scale));
+  canvas.height = Math.max(1,Math.round(img.naturalHeight*scale));
+  canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+  const result = canvas.toDataURL('image/webp',.72);
+  return result.startsWith('data:image/webp;') ? result : canvas.toDataURL('image/jpeg',.65);
+}
+
 function normalizeBox(box) {
   if (![box.x,box.y,box.width,box.height].every(Number.isFinite) || box.width<=0 || box.height<=0) return null;
   const width = clamp(box.width,.005,1), height = clamp(box.height,.005,1);
@@ -188,7 +201,8 @@ export async function setupWizard({example,activate,onNotice}) {
       draft.photoId=photo.id;activeMark=null;placing=false;
       transient='Распознаём «'+photo.name+'»…';show();
       try {
-        const response=await fetch(await recognitionEndpoint(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:images.get(photo.id)})});
+        const image=await recognitionImage(images.get(photo.id));
+        const response=await fetch(await recognitionEndpoint(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image})});
         const data=await response.json().catch(()=>({}));
         if(!response.ok||!Array.isArray(data.items))throw new Error(data.error||'Сервис распознавания недоступен.');
         photo.marks=data.items.map(normalizeBox).filter(Boolean).map(m=>({...m,id:draft.nextId++}));
