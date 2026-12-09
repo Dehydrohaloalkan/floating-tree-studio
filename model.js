@@ -370,10 +370,12 @@ function scatterCustomItems(rest,tip,settings,random,radius,height) {
   const flatCount=settings.flatBottom && count>=2 ? Math.max(2,Math.round(Math.sqrt(count))) : 1;
   const phase=random()*turn, step=Math.PI*(3-Math.sqrt(5))*(random()<.5 ? -1 : 1);
   const apex=bodyCenter(tip), bottom=tip.drop+height;
+  // Reserve space around the pinned ornament before sampling the cone by area.
+  const inner=Math.min(.8,((tip.width+Math.max(0,...rest.map(item=>item.width)))/2+.4)/radius);
   const poses=rest.map((item,i)=>{
     const atBase=i>=count-flatCount;
     const sample=i+.65+(random()-.5)*.8*spread;
-    const fraction=atBase ? 1 : Math.sqrt(sample/count);
+    const fraction=atBase ? 1 : Math.sqrt(inner*inner+(1-inner*inner)*sample/count);
     const offset=bodyCenterOffset(item);
     const lowest=bottom-item.height+offset;
     const center=apex+fraction*(lowest-apex);
