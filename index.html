@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#173f35"><title>Парящая ёлка · Подвес</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%23153f36'/%3E%3Cpath d='M24 7 13 23l11 5 11-5ZM14 28l10 5 10-5M10 33l14 7 14-7' fill='none' stroke='%23bde5c6' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<header class="top"><div class="frame top-inner">
+<div class="brand"><span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="m20 4-9 13 9 4 9-4zM12 19l-5 6 13 6 13-6-5-6M10 28l-5 4 15 7 15-7-5-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span>Подвес</div>
+<span class="brand-desc">Мастерская парящих ёлок</span>
+<div class="header-actions"><button class="button plain" id="photo" aria-label="Фото набора"><i data-i="image"></i><span>Фото набора</span></button><button class="button primary" id="download"><i data-i="download"></i><span>Скачать комплект</span></button></div>
+</div></header>
+<main class="frame">
+<section class="intro"><div><h1>Парящая ёлка</h1><p>3D-конструктор подвесов и монтажной схемы</p></div>
+<div class="metrics"><div><span>Украшения</span><strong id="count">43 <small>шт.</small></strong></div><div><span>Высота от основы</span><strong id="height">—</strong></div><div><span>Лист пенопласта</span><strong id="board-size">—</strong></div><div><span>Всего лески</span><strong id="line-total">—</strong></div></div>
+</section>
+<section class="composition-controls" aria-label="Настройки всей ёлки">
+<div class="composition-knob"><label for="spread">Разброс</label><span class="num-wrap"><input id="spread" type="number" step="1" aria-describedby="spread-help"><span>%</span></span><input type="range" id="spread-slider" step="1" aria-label="Разброс" aria-describedby="spread-help"><small id="spread-help">Неравномерность рассыпи</small><label for="flat-bottom" class="switch-label flat-bottom" title="Россыпь с нижними шарами на одной высоте"><input type="checkbox" switch role="switch" id="flat-bottom"><b class="switch" aria-hidden="true"></b>Ровный низ</label></div>
+<div class="composition-knob"><label for="tree-gap">От потолка до верхушки</label><span class="num-wrap"><input id="tree-gap" type="number" step="0.1" aria-describedby="tree-gap-help"><span>см</span></span><input type="range" id="tree-gap-slider" step="0.1" aria-label="От потолка до верхушки" aria-describedby="tree-gap-help"><small id="tree-gap-help">До верхнего ушка · больше — ниже</small></div>
+<div class="composition-knob"><label for="tree-height">Высота ёлки</label><span class="num-wrap"><input id="tree-height" type="number" step="0.1" aria-describedby="tree-height-help"><span>см</span></span><input type="range" id="tree-height-slider" step="0.1" aria-label="Высота ёлки" aria-describedby="tree-height-help"><small id="tree-height-help">От верхнего ушка до нижнего украшения</small></div>
+<div class="composition-knob"><label for="base-radius">Радиус основания</label><span class="num-wrap"><input id="base-radius" type="number" step="0.1" aria-describedby="base-radius-help"><span>см</span></span><input type="range" id="base-radius-slider" step="0.1" aria-label="Радиус основания" aria-describedby="base-radius-help"><small id="base-radius-help">От центра до края круга</small></div>
+</section>
+<div class="workspace">
+<section class="work-view" aria-label="Рабочая область">
+<div class="view-head"><div class="tabs" role="group" aria-label="Режим отображения"><button id="tab-scene" aria-pressed="true"><i data-i="cube"></i>3D-модель</button><button id="tab-plan" aria-pressed="false"><i data-i="plan"></i>Схема отверстий</button></div><div class="scene-actions"><button id="undo" class="head-tool" title="Вернуть предыдущую расстановку" aria-label="Вернуть предыдущую расстановку" hidden><i data-i="undo"></i></button><div class="layout-picker" role="radiogroup" aria-label="Стиль расстановки"><label title="Равномерные кольца вокруг оси"><input type="radio" name="layout-style" value="rings" checked><span>Кольца</span></label><label title="Равномерная россыпь по поверхности конуса"><input type="radio" name="layout-style" value="scatter"><span>Россыпь</span></label></div><button id="shuffle" class="shuffle-btn" aria-label="Перемешать позиции украшений" title="Заново расставить украшения и пересчитать отверстия"><i data-i="shuffle"></i><span>Перемешать</span></button><button id="config" class="head-tool" title="Настройки основы и лески" aria-label="Настройки основы и лески"><i data-i="settings"></i></button></div></div>
+<div id="stage"><div id="scene"></div><div id="plan" hidden></div>
+<label class="camera-choice"><i data-i="view"></i><select id="camera" aria-label="Ракурс камеры"><option value="perspective">Перспектива</option><option value="front">Спереди</option><option value="top">Сверху</option></select><i data-i="chevron"></i></label>
+<button type="button" id="fullscreen" aria-controls="stage"><i data-i="expand"></i><span>На весь экран</span></button>
+<span class="plan-stamp" hidden>Вид сверху · см</span>
+<div class="stage-tools" id="stage-tools"><button id="zoom-in" aria-label="Приблизить" title="Приблизить"><i data-i="plus"></i></button><button id="zoom-out" aria-label="Отдалить" title="Отдалить"><i data-i="minus"></i></button><span></span><button id="reset-camera" aria-label="Вернуть исходный ракурс" title="Вернуть исходный ракурс"><i data-i="fit"></i></button></div>
+<div class="scene-caption"><span class="status-dot"></span><span id="caption">Объёмный вид</span></div></div>
+<div class="view-foot">
+  <button type="button" class="swap-toggle" id="swap" aria-pressed="false" aria-controls="stage"><i data-i="swap"></i>Поменять местами</button>
+  <span class="view-instruction"><i data-i="mouse"></i><span id="view-hint">Тяните для вращения · колесо для масштаба</span><span id="swap-status" role="status"></span></span>
+  <label class="switch-label" id="lines-wrap"><input type="checkbox" id="lines" checked><b class="switch"></b>Лески</label>
+</div>
+</section>
+<aside class="inspector"><div class="inspector-head"><i data-i="sliders"></i><h2>Параметры украшения</h2></div>
+<div class="inspect-inner"><div class="selected-summary"><span class="preview-mini"><img id="current-img" alt=""></span><div><span class="tag" id="item-id"></span><h3 id="item-name"></h3></div></div>
+<div class="instance"><label for="instance">Экземпляр</label><span class="select-box"><select id="instance"></select><i data-i="chevron"></i></span></div>
+<div class="rule"></div>
+<div class="input-line"><label for="drop">Длина подвеса</label><span class="num-wrap"><input id="drop" type="number" min="0" max="1000" step="0.1"><span>см</span></span></div>
+<input type="range" id="drop-slider" min="0" max="160" step="0.1" aria-label="Длина подвеса в сантиметрах"><div class="range-ends"><span>0 см</span><span id="range-max">160 см</span></div>
+<label class="tier-control" id="tier-control"><input id="tier-shift" type="checkbox">Сдвигать весь ярус по высоте</label><p class="hint">От нижней стороны основы до ушка.<br><span id="cut-info"></span></p>
+<div class="rule"></div>
+<h4>Положение отверстия</h4><div class="coords"><label><b>X</b><input id="x" type="number" step="0.1" aria-label="Координата X"><span>см</span></label><label><b>Z</b><input id="z" type="number" step="0.1" aria-label="Координата Z"><span>см</span></label></div>
+<p class="hint">От центра круга: X вправо, Z к переднему краю.</p>
+<div class="rule"></div>
+<button class="sub-action" id="size"><span><i data-i="ruler"></i>Размеры украшения</span><i data-i="right"></i></button>
+</div></aside>
+</div>
+<details id="conflicts" class="conflicts" hidden><summary id="conflict-summary"></summary><ul id="issues"></ul></details>
+<section class="collection"><div class="collection-head"><div class="collection-title"><h2>Коллекция украшений</h2><span id="types-count"></span></div><div class="rack-tools"><label class="filter"><i data-i="filter"></i><select id="filter" aria-label="Фильтр по форме"><option value="all">Все формы</option><option value="ball">Шары</option><option value="star">Звёзды</option><option value="finial">Луковки</option></select><i data-i="chevron"></i></label><div class="rack-arrows"><button id="prev" aria-label="Предыдущие виды"><i data-i="left"></i></button><button id="next" aria-label="Следующие виды"><i data-i="right"></i></button></div></div></div><div id="rack" aria-label="Виды украшений"></div></section>
+</main>
+<dialog id="dialog"><div class="dialog-header"><h2 id="dialog-title"></h2><button class="icon-btn" id="close" aria-label="Закрыть"><i data-i="close"></i></button></div><div id="dialog-body"></div></dialog>
+<div class="toast" role="status" id="toast"></div>
+</body></html>

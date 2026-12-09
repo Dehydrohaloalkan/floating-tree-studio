@@ -1,0 +1,345 @@
+import {types} from './inventory.js';
+import {measureTree,setTreeGap,heightProfile,setTreeHeight} from './dimensions.js';
+import {loadProject,saveProject,clampPoint,shuffleTree,layoutIssues,bodyCenterOffset} from './model.js';
+import {icons} from './icons.js';
+import {createScene} from './scene.js';
+import {renderPlan,downloadKit} from './plan.js';
+
+const $=id=>document.getElementById(id);
+const fmt=n=>Number(n).toLocaleString('ru-RU',{maximumFractionDigits:1});
+const pad=n=>String(n).padStart(2,'0');
+const {items,settings}=loadProject();
+const styleOptions=document.querySelectorAll('input[name="layout-style"]');
+function showLayoutStyle(){
+  for(const option of styleOptions)option.checked=option.value===settings.layoutStyle;
+  $('flat-bottom').checked=settings.layoutStyle==='scatter' && settings.flatBottom;
+}
+const itemById=new Map(items.map(o=>[o.id,o]));
+const groups=new Map(Object.keys(types).map(type=>[type,items.filter(o=>o.type===type)]));
+const galleryOrder=['glitterIce','pearl','facetedStar','ribbedPearl','mirror','chromeFinial','spiralPearl','ribbedStar','pinkFinial','silverFinial'];
+let heightSource=null,radiusSource=null;
+let selected=1,mode='scene',timer,previous=null;
+let swapping=false,swapFirst=null;
+const swapButton=$('swap');
+icons();
+const scene=createScene($('scene'),choosePosition);
+function picked(){return itemById.get(selected)}
+function notify(message){clearTimeout(timer);$('toast').textContent=message;timer=setTimeout(()=>$('toast').textContent='',3400);}
+function persist(keepUndo=false,source=null){
+  if(source!=='height')heightSource=null;
+  if(source!=='radius')radiusSource=null;
+  if(!keepUndo){previous=null;$('undo').hidden=true;}
+  const saved=saveProject(items,settings);
+  if(!saved)notify('Браузер не смог сохранить изменения на устройстве.');
+  return saved;
+}
+function select(id){
+  if(!itemById.has(Number(id)))return;
+  selected=Number(id);
+  if(swapFirst!==selected)swapFirst=null;
+  refresh();
+}
+const positionOf=({x,z,drop})=>({x,z,drop});
+function captureLayout(){
+  return {settings:{...settings},positions:items.map(positionOf)};
+}
+function finishLayoutChange(before){
+  previous=before;
+  swapping=false;swapFirst=null;
+  const saved=persist(true);
+  $('undo').hidden=false;
+  refresh();
+  return saved;
+}
+function choosePosition(id){
+  if(!swapping){select(id);return;}
+  const item=itemById.get(Number(id));
+  if(!item)return;
+  if(swapFirst===null || swapFirst===item.id){
+    swapFirst=swapFirst===null ? item.id : null;
+    select(item.id);
+    return;
+  }
+  const first=itemById.get(swapFirst);
+  const before=captureLayout(), firstPosition=positionOf(first);
+  Object.assign(first,positionOf(item));
+  Object.assign(item,firstPosition);
+  if(finishLayoutChange(before))notify('Украшения № '+pad(first.id)+' и № '+pad(item.id)+' поменялись местами.');
+}
+function setSwapMode(active){
+  swapping=active;swapFirst=null;
+  refresh();
+}
+swapButton.onclick=()=>setSwapMode(!swapping);
+function showSwapMode(){
+  swapButton.setAttribute('aria-pressed',swapping);
+  $('view-hint').hidden=swapping;
+  const status=$('swap-status');
+  const text=!swapping ? '' : swapFirst===null ? 'Выберите первое украшение' : '№ '+pad(swapFirst)+' выбрано. Укажите второе.';
+  if(status.textContent!==text)status.textContent=text;
+}
+function moveHole(id,x,z){
+  selected=id;
+  Object.assign(picked(),clampPoint(x,z,settings));
+  persist();refresh();
+}
+const roundCm=n=>Math.round(n*10)/10;
+function showControl(id,value,min,max,unit,preferredMaximum=max){
+  const number=$(id),slider=$(id+'-slider');
+  number.min=min;number.max=max;number.value=roundCm(value);
+  slider.min=min;
+  const expanded=Math.max(preferredMaximum,Number(slider.dataset.span)||0,value);
+  slider.dataset.span=expanded;
+  slider.max=Math.min(max,expanded);slider.value=value;
+  slider.setAttribute('aria-valuetext',fmt(value)+' '+unit);
+}
+function refresh(){
+  showSwapMode();
+  const item=picked(),group=groups.get(item.type),name=types[item.type].name;
+  $('item-id').textContent='№ '+pad(selected);
+  $('item-name').textContent=name;
+  $('current-img').src='./thumbs/'+item.type+'.png';
+  $('instance').replaceChildren(...group.map((o,i)=>new Option('№ '+pad(o.id)+' · '+(i+1)+' из '+group.length,o.id,false,o.id===selected)));
+  for(const key of ['x','z','drop'])$(key).value=item[key];
+  const max=Math.max(160,Math.ceil(item.drop/20)*20);
+  $('drop-slider').max=max;$('drop-slider').value=item.drop;
+  $('drop-slider').style.setProperty('--progress',(item.drop/max*100)+'%');
+  $('range-max').textContent=max+' см';
+  const {gap,maxGap,height}=measureTree(items);
+  const ceiling=settings.ceilingGap??0;
+  const radiusMax=Math.min(settings.boardWidth,settings.boardDepth)/2;
+  showControl('tree-gap',gap+ceiling,ceiling,maxGap+ceiling,'см',ceiling+120);
+  showControl('tree-height',height,Math.max(...items.map(o=>o.height)),Math.max(height,1000-gap+Math.min(...items.map(o=>o.height))),'см',180);
+  showControl('base-radius',settings.baseRadius,.1,radiusMax,'см');
+  showControl('spread',settings.spread,0,100,'%');
+  $('spread-help').textContent=settings.layoutStyle==='scatter'?'От регулярного шага до свободного разброса по поверхности':'Меняет расстановку на «Россыпь»';
+  $('base-radius-help').textContent='До края круга · максимум '+fmt(radiusMax)+' см';
+  $('tier-control').hidden=settings.layoutStyle==='scatter';
+  $('cut-info').textContent='Отрезать '+fmt(item.drop+settings.allowance)+' см с запасом '+fmt(settings.allowance)+' см.';
+  $('count').innerHTML=items.length+' <small>шт.</small>';
+  $('height').innerHTML=fmt(Math.max(...items.map(i=>i.drop+i.height)))+' <small>см</small>';
+  $('board-size').innerHTML=fmt(settings.boardWidth)+' × '+fmt(settings.boardDepth)+' <small>см</small>';
+  showLayoutStyle();
+  const meters=items.reduce((sum,o)=>sum+Math.round((o.drop+settings.allowance)*10),0)/1000;
+  $('line-total').innerHTML=meters.toLocaleString('ru-RU',{maximumFractionDigits:3})+' <small>м</small>';
+  $('lines').checked=settings.lines;
+  $('rack').querySelectorAll('[data-type]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.type===item.type));
+  const issues=layoutIssues(items,settings);
+  $('conflicts').hidden=!issues.length;
+  if(issues.length){
+    $('conflict-summary').textContent='Проверить подвесы · '+issues[0];
+    const entries=issues.map(message=>{const li=document.createElement('li');li.textContent=message;return li;});
+    $('issues').replaceChildren(...entries);
+  }
+  const active=swapping ? swapFirst : selected;
+  scene.update(items,types,settings,active);
+  if(mode==='plan')renderPlan($('plan'),items,types,settings,active,choosePosition,swapping ? null : moveHole);
+}
+function gallery(){
+  const filter=$('filter').value;
+  const shown=galleryOrder.filter(key=>filter==='all'||types[key].shape.toLowerCase().includes(filter));
+  $('types-count').textContent=galleryOrder.length+' видов';
+  $('rack').innerHTML=shown.map(key=>'<button class="card" data-type="'+key+'" aria-pressed="'+(key===picked().type)+'"><span class="card-art"><img src="./thumbs/'+key+'.png" alt=""><span class="type-count">× '+groups.get(key).length+'</span></span><span class="card-copy">'+types[key].name+'</span></button>').join('');
+  $('rack').scrollLeft=0;requestAnimationFrame(rackArrows);
+}
+function rackArrows(){const rack=$('rack');$('prev').disabled=rack.scrollLeft<3;$('next').disabled=rack.scrollLeft+rack.clientWidth>=rack.scrollWidth-3;}
+$('rack').onclick=e=>{const key=e.target.closest('[data-type]')?.dataset.type;if(key&&key!==picked().type)select(groups.get(key)[0].id)};
+$('filter').onchange=gallery;
+$('rack').onscroll=rackArrows;
+new ResizeObserver(rackArrows).observe($('rack'));
+for(const [id,dir] of [['prev',-1],['next',1]])$(id).onclick=()=>$('rack').scrollBy({left:dir*$('rack').clientWidth*.75,behavior:'smooth'});
+$('instance').onchange=e=>select(e.target.value);
+function changeDrop(value){
+  const target=picked();
+  let tier=[target];
+  if(settings.layoutStyle==='rings' && $('tier-shift').checked){
+    const center=o=>o.drop+bodyCenterOffset(o);
+    tier=items.filter(o=>Math.abs(center(o)-center(target))<=.15);
+  }
+  const delta=Math.max(-Math.min(...tier.map(o=>o.drop)),
+    Math.min(value-target.drop,1000-Math.max(...tier.map(o=>o.drop))));
+  tier.forEach(o=>o.drop=Math.round((o.drop+delta)*10)/10);
+  persist();refresh();
+}
+$('drop').onchange=e=>{const n=e.target.valueAsNumber;Number.isFinite(n)?changeDrop(n):refresh()};
+$('drop-slider').oninput=e=>changeDrop(e.target.valueAsNumber);
+function bindControl(id,apply){
+  const handle=e=>{
+    const value=e.target.valueAsNumber;
+    if(Number.isFinite(value))apply(value);
+    refresh();
+  };
+  $(id+'-slider').oninput=handle;
+  $(id).onchange=handle;
+}
+bindControl('tree-gap',value=>{
+  setTreeGap(items,value-settings.ceilingGap);persist();
+});
+bindControl('tree-height',value=>{
+  heightSource??=heightProfile(items,settings);
+  const field=$('tree-height');
+  setTreeHeight(items,heightSource,Math.max(Number(field.min),Math.min(Number(field.max),value)));
+  settings.treeHeight=measureTree(items).height;
+  persist(false,'height');
+});
+function scaleBaseRadius(value,positions){
+  settings.baseRadius=value;
+  items.forEach((o,i)=>Object.assign(o,clampPoint(positions[i].x*value,positions[i].z*value,settings)));
+}
+bindControl('base-radius',value=>{
+  radiusSource??=items.map(o=>({x:o.x/settings.baseRadius,z:o.z/settings.baseRadius}));
+  scaleBaseRadius(roundCm(Math.min(Number($('base-radius').max),Math.max(.1,value))),radiusSource);
+  persist(false,'radius');
+});
+bindControl('spread',value=>randomize('scatter',{spread:Math.max(0,Math.min(100,Math.round(value)))}));
+$('flat-bottom').onchange=e=>randomize('scatter',{flatBottom:e.target.checked});
+for(const key of ['x','z'])$(key).onchange=e=>{
+  const n=e.target.valueAsNumber;
+  if(Number.isFinite(n)){
+    const point={x:picked().x,z:picked().z,[key]:n};
+    Object.assign(picked(),clampPoint(point.x,point.z,settings));persist();
+  }
+  refresh();
+};
+$('lines').onchange=e=>{settings.lines=e.target.checked;persist();refresh()};
+$('camera').onchange=e=>scene.setView(e.target.value);
+$('zoom-in').onclick=()=>scene.zoom(1.2);$('zoom-out').onclick=()=>scene.zoom(1/1.2);
+$('reset-camera').onclick=()=>{$('camera').value='perspective';scene.reset();scene.setView('perspective')};
+const fullscreenButton=$('fullscreen');
+const root=document.documentElement;
+let scrollBeforeExpand=0;
+function setExpanded(expanded){
+  if(root.classList.contains('viewer-expanded')===expanded)return;
+  if(expanded)scrollBeforeExpand=window.scrollY;
+  root.classList.toggle('viewer-expanded',expanded);
+  fullscreenButton.querySelector('span').textContent=expanded?'Свернуть':'На весь экран';
+  fullscreenButton.querySelector('i').dataset.i=expanded?'collapse':'expand';
+  icons(fullscreenButton);
+  if(!expanded){
+    fullscreenButton.focus({preventScroll:true});
+    window.scrollTo(0,scrollBeforeExpand);
+  }
+}
+async function closeExpanded(){
+  if(document.fullscreenElement===root){
+    try{await document.exitFullscreen();}catch{/* The browser may already be exiting. */}
+  }
+  setExpanded(false);
+}
+fullscreenButton.onclick=async()=>{
+  if(root.classList.contains('viewer-expanded'))return closeExpanded();
+  setExpanded(true);
+  if(document.fullscreenEnabled){
+    try{await root.requestFullscreen();}catch{/* The expanded viewer also works inside a browser tab. */}
+  }
+};
+document.addEventListener('fullscreenchange',()=>{
+  if(!document.fullscreenElement)setExpanded(false);
+});
+document.addEventListener('keydown',event=>{
+  if(event.key!=='Escape' || $('dialog').open)return;
+  if(swapping){
+    event.preventDefault();
+    setSwapMode(false);
+  }else if(root.classList.contains('viewer-expanded')){
+    event.preventDefault();
+    closeExpanded();
+  }
+});
+function tab(next){
+  mode=next;const plan=next==='plan';
+  $('tab-scene').setAttribute('aria-pressed',!plan);$('tab-plan').setAttribute('aria-pressed',plan);
+  $('scene').hidden=plan;$('plan').hidden=!plan;
+  document.querySelector('.camera-choice').hidden=plan;document.querySelector('.plan-stamp').hidden=!plan;
+  $('stage-tools').hidden=plan;$('lines-wrap').hidden=plan;
+  $('caption').textContent=plan?'Разметка основы':'Объёмный вид';
+  $('view-hint').textContent=plan?'Тяните отверстие или меняйте координаты':'Тяните для вращения · колесо для масштаба';
+  refresh();
+}
+$('tab-plan').onclick=()=>tab('plan');$('tab-scene').onclick=()=>tab('scene');
+const dialog=$('dialog');
+function openDialog(title,markup){
+  $('dialog-title').textContent=title;$('dialog-body').innerHTML=markup;icons($('dialog-body'));dialog.showModal();
+}
+$('close').onclick=()=>dialog.close();
+dialog.onclick=e=>{if(e.target===dialog){const box=dialog.getBoundingClientRect();if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)dialog.close()}};
+$('photo').onclick=()=>{
+  openDialog('Украшения на фотографии','<p>Нажмите на номер, чтобы выбрать это украшение в конструкторе.</p><div class="photo-map"><img src="./reference.jpg" alt="Исходный набор украшений на столе">'+items.map(o=>'<button aria-label="№ '+o.id+' '+types[o.type].name+'" aria-pressed="'+(o.id===selected)+'" data-id="'+o.id+'" style="left:'+o.u*100+'%;top:'+o.v*100+'%">'+o.id+'</button>').join('')+'</div>');
+  $('dialog-body').onclick=e=>{if(e.target.dataset.id){select(e.target.dataset.id);dialog.close()}};
+};
+dialog.onclose=()=>{$('dialog-body').onclick=null};
+const field=(key,label,value,min,max)=>'<label class="dialog-row">'+label+'<span class="dialog-field"><input name="'+key+'" type="number" required step="0.1" value="'+value+'" min="'+min+'" max="'+max+'"><span>см</span></span></label>';
+const applyButton='<div class="dialog-actions"><button class="button primary" type="submit">Применить</button></div>';
+$('size').onclick=()=>{
+  const o=picked();
+  const isBall=['ball','ribbedBall'].includes(types[o.type].shape);
+  const note=o.sizeClass==='largestRound'
+    ? 'Диаметр крупных шаров по вашему замеру — 8 см. Высота с креплением оценена по фото.'
+    : 'Исходные размеры оценены по фото. Здесь можно ввести замеры этого экземпляра.';
+  openDialog('Размеры украшения № '+pad(o.id),'<form id="size-form"><p>'+note+'</p>'+field('width',isBall?'Диаметр шара':'Ширина',o.width,.1,100)+field('height','Высота вместе с ушком',o.height,.1,150)+applyButton+'</form>');
+  $('size-form').onsubmit=e=>{e.preventDefault();const f=e.target.elements;o.width=f.width.valueAsNumber;o.height=f.height.valueAsNumber;persist();refresh();dialog.close()};
+};
+$('config').onclick=()=>{
+  openDialog('Основа и леска','<form id="setup-form">'+field('boardWidth','Ширина листа по X',settings.boardWidth,20,200)+field('boardDepth','Глубина листа по Z',settings.boardDepth,20,200)+'<p>Круг расположен в центре листа. При уменьшении листа радиус ограничен его короткой стороной.</p>'+field('ceilingGap','От потолка до основы',settings.ceilingGap,0,1000)+'<p>Укажите 0 см, если основа прилегает к потолку. Длина лески отсчитывается от нижней стороны основы.</p>'+field('allowance','Запас на один отрезок',settings.allowance,0,100)+'<p>Запас учитывает оба узла и прибавляется к каждому подвесу. Он входит в общий расход лески.</p><label class="dialog-row">Координатная сетка<input type="checkbox" name="grid" '+(settings.grid?'checked':'')+'></label>'+applyButton+'</form>');
+  $('setup-form').onsubmit=e=>{
+    e.preventDefault();
+    const f=e.target.elements;
+    const boardWidth=f.boardWidth.valueAsNumber,boardDepth=f.boardDepth.valueAsNumber;
+    const oldRadius=settings.baseRadius;
+    const baseRadius=Math.min(oldRadius,Math.floor(Math.min(boardWidth,boardDepth)*5)/10);
+    Object.assign(settings,{boardWidth,boardDepth,ceilingGap:f.ceilingGap.valueAsNumber,allowance:f.allowance.valueAsNumber,grid:f.grid.checked});
+    if(baseRadius!==oldRadius){
+      scaleBaseRadius(baseRadius,items.map(o=>({x:o.x/oldRadius,z:o.z/oldRadius})));
+    }
+    persist();refresh();dialog.close();
+  };
+};
+$('download').onclick=async()=>{
+  const issues=layoutIssues(items,settings);
+  const button=$('download'),label=button.querySelector('span');button.disabled=true;label.textContent='Собираем файлы…';
+  const snapshot=items.map(o=>({...o})),cfg={...settings};
+  try{
+    await downloadKit(snapshot,types,cfg,issues);notify(issues.length?'Скачан черновик. Замечания к подвесам указаны в PDF.':'Комплект макета готов к скачиванию.');
+  }catch(err){console.error(err);notify('Не удалось собрать комплект. Попробуйте скачать ещё раз.');}
+  finally{button.disabled=false;label.textContent='Скачать комплект';}
+};
+function randomize(style,adjustments){
+  const tuning=adjustments!==undefined;
+  const before=captureLayout();
+  const {gap,height}=measureTree(items);
+  const candidate=items.map(o=>({...o}));
+  const next={...settings,...adjustments};
+  const target=tuning ? height : settings.treeHeight ?? height;
+  if(Number.isFinite(target))next.treeHeight=target;
+  const options=tuning&&Number.isInteger(settings.layoutSeed)?{seed:settings.layoutSeed}:{};
+  const problem=shuffleTree(candidate,next,style,options);
+  if(problem?.error){
+    showLayoutStyle();notify(problem.error);return;
+  }
+  setTreeGap(candidate,gap);
+  if(Number.isFinite(target) && Math.abs(measureTree(candidate).height-target)>.09){
+    setTreeHeight(candidate,heightProfile(candidate,next),target);
+  }
+  const issues=layoutIssues(candidate,next);
+  if(issues.length){
+    showLayoutStyle();
+    notify('Для этой высоты и радиуса вариант не поместился. Увеличьте высоту или радиус.');
+    return;
+  }
+  for(let i=0;i<items.length;i++)Object.assign(items[i],{x:candidate[i].x,z:candidate[i].z,drop:candidate[i].drop});
+  Object.assign(settings,next);
+  if(finishLayoutChange(before)&&!tuning)notify(style==='rings'?'Готова новая расстановка кольцами.':'Готова новая рассыпь.');
+}
+$('shuffle').onclick=()=>randomize(settings.layoutStyle);
+for(const option of styleOptions)option.onchange=()=>randomize(option.value);
+$('undo').onclick=()=>{
+  if(!previous)return;
+  items.forEach((item,i)=>Object.assign(item,previous.positions[i]));
+  for(const key of ['layoutSeed','treeHeight'])if(!(key in previous.settings))delete settings[key];
+  Object.assign(settings,previous.settings);
+  swapping=false;swapFirst=null;
+  const saved=persist();
+  refresh();
+  if(saved)notify('Предыдущая расстановка восстановлена.');
+};
+gallery();refresh();
