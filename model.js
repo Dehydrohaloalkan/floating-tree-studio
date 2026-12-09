@@ -483,7 +483,7 @@ export function layoutIssues(items,settings) {
     const radius = Math.hypot(item.x,item.z);
     const edgeDistance = Math.min(settings.boardWidth/2 - Math.abs(item.x), settings.boardDepth/2 - Math.abs(item.z));
     if (radius > getBaseRadius(settings)+epsilon) issues.push('Отверстие ' + no(item) + ' выходит за окружность основания.');
-    else if (edgeDistance < -epsilon) issues.push('Отверстие ' + no(item) + ' выходит за край листа.');
+    else if (edgeDistance < -epsilon) issues.push('Отверстие ' + no(item) + ' выходит за край основания.');
     ordered.push({item, center:bodyCenter(item), radius, edge:radius + item.width/2, parts:collisionParts(item)});
   }
   ordered.sort((a,b) => a.center-b.center);

@@ -69,7 +69,7 @@ export function renderPlan(host, items, types, settings, selected, onSelect, onM
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', [-(halfWidth+46),-(halfDepth+44),2*halfWidth+92,2*halfDepth+92].join(' '));
   svg.setAttribute('role','group');
-  svg.setAttribute('aria-label','Круглая основа радиусом '+ru(getBaseRadius(settings))+' см в центре листа пенопласта. Вид сверху, ось X направлена вправо, ось Z к переднему краю.');
+  svg.setAttribute('aria-label','Круг радиусом '+ru(getBaseRadius(settings))+' см в центре основания. Вид сверху, ось X направлена вправо, ось Z к переднему краю.');
   svg.style.cssText = 'width:100%;height:100%;display:block;overflow:hidden';
   const pins = points.map((point,i) => {
     const item = items[i], type = types[item.type], offset = positions[i];
@@ -213,13 +213,13 @@ function download(name, type, content) {
 
 function planSvg(items, settings) {
   const width=settings.boardWidth*10, height=settings.boardDepth*10;
-  const title='Круглая основа · R '+ru(getBaseRadius(settings))+' см · лист '+ru(settings.boardWidth)+' × '+ru(settings.boardDepth)+' см';
+  const title='Круг R '+ru(getBaseRadius(settings))+' см · основание '+ru(settings.boardWidth)+' × '+ru(settings.boardDepth)+' см';
   // The outer SVG is the physical foam sheet. Put the legend inside its boundary.
   const svg = '<svg xmlns="'+SVG+'" width="'+width+'mm" height="'+height+'mm" viewBox="0 0 '+width+' '+height+'">'+
     '<title>'+title+'</title><desc>Вид сверху. Наклеить на верхнюю сторону. Центр (0, 0), +X вправо, +Z к переднему краю. Крестики — центры сверления.</desc>'+
     '<rect width="100%" height="100%" fill="white"/>'+
     '<g font-family="Arial,sans-serif" fill="#333"><text x="4" y="7" font-size="3.8">'+title+'</text>'+
-    '<text x="4" y="12" font-size="2.8">Вид сверху · окружность — край основы · пунктир — лист · крестики — центры отверстий</text></g>'+
+    '<text x="4" y="12" font-size="2.8">Вид сверху · окружность — линия выреза · пунктир — габариты основания · крестики — центры отверстий</text></g>'+
     gauge(4,height-4)+
     '<g transform="translate('+width/2+' '+height/2+')">'+printBoard(items,settings)+'</g></svg>';
   return svg;

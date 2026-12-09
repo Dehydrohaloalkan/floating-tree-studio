@@ -36,9 +36,9 @@ function boardTile(doc, items, settings, labels, row, col, rows, cols) {
   // The two neighbors' 5 mm margins overlap. Each PDF coordinate is in mm.
   const cx = trimX-left, cy = trimY-top;
   doc.setTextColor(18);
-  text(doc,'Круг R '+units(settings.baseRadius)+' см · лист '+units(settings.boardWidth)+' × '+units(settings.boardDepth)+' см',15,12,14);
+  text(doc,'Круг R '+units(settings.baseRadius)+' см · основание '+units(settings.boardWidth)+' × '+units(settings.boardDepth)+' см',15,12,14);
   text(doc,'Лист '+(row+1)+'·'+(col+1)+'   /   '+rows+' × '+cols,195,13,11,'right');
-  text(doc,'Наклеить сверху. Окружность — край основы, пунктирный прямоугольник — лист пенопласта.',15,16.8,8.5);
+  text(doc,'Наклеить сверху. Окружность — линия выреза, пунктир — габариты основания.',15,16.8,8.5);
   text(doc,'X вправо, Z к переднему краю. Крестики с номерами — центры отверстий.',15,20.6,8.5);
   doc.saveGraphicsState();
   doc.rect(trimX-5,trimY-5,tileWidth+10,tileHeight+10,null);
@@ -130,7 +130,7 @@ function assembly(doc,items,types,settings,sums,duplicates) {
     doc.addPage();
     doc.setTextColor(20);
     text(doc,'Монтажная ведомость',14,18,18);
-    text(doc,'Лист '+(page+1)+' из '+pages+' · лист пенопласта '+units(settings.boardWidth)+' × '+units(settings.boardDepth)+' см · радиус основы '+units(settings.baseRadius)+' см',14,27,10);
+    text(doc,'Лист '+(page+1)+' из '+pages+' · основание '+units(settings.boardWidth)+' × '+units(settings.boardDepth)+' см · радиус круга '+units(settings.baseRadius)+' см',14,27,10);
     text(doc,'Вид сверху. X вправо, Z к переднему краю. Отсчёт от центра. Ширина и высота украшений указаны в см.',14,36,10);
     text(doc,'Подвес измеряется от нижней стороны плиты до ушка. Запас включает оба конца одной лески.',14,42,10);
     text(doc,'От потолка до основы — '+units(settings.ceilingGap)+' см. От потолка до верхнего ушка — '+units(settings.ceilingGap+upper)+' см.',14,49,10);
