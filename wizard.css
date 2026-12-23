@@ -141,3 +141,22 @@ body:has(#welcome:not([hidden])) .brand-desc{display:none}
  .choices button{flex:1;padding-inline:8px}
  .brand-mark{display:none}
 }
+
+.assembly,.project-links{margin-inline:clamp(32px,5vw,80px);border-top:1px solid var(--border)}
+.assembly{display:grid;grid-template-columns:1fr 1.8fr;gap:clamp(32px,6vw,96px);margin-top:48px;padding-block:40px}
+.assembly h2{margin:0;font:400 clamp(28px,3vw,40px)/1.12 Georgia,serif;letter-spacing:-.03em;color:#103b34}
+.assembly p{line-height:1.55;color:#52655e;margin:16px 0}
+.assembly a,.project-links a{color:var(--green);text-underline-offset:4px}
+.answers details{border-bottom:1px solid var(--border)}
+.answers summary{display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:pointer;font-size:17px;font-weight:500;line-height:1.4;padding-block:16px;list-style:none}
+.answers summary::-webkit-details-marker{display:none}
+.answers summary:after{content:"";flex:none;width:8px;height:8px;border:solid var(--green);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 4px 4px}
+.answers details[open] summary:after{transform:rotate(225deg);margin:4px 4px 0}
+.answers details p{margin:0 24px 20px 0}
+.project-links{display:flex;flex-wrap:wrap;gap:16px 24px;color:var(--sub);padding-top:24px;font-size:14px}
+.project-links span{margin-right:auto}
+@media(max-width:760px){
+ .assembly,.project-links{margin-inline:20px}
+ .assembly{grid-template-columns:1fr;gap:16px;margin-top:28px;padding-block:28px}
+ .project-links span{width:100%}
+}

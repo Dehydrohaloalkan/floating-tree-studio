@@ -217,7 +217,8 @@ function disposeLines(group) {
 export function createScene(host, onSelect) {
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;cursor:grab;position:absolute;inset:0';
-  canvas.setAttribute('aria-label', 'Трёхмерная модель парящей ёлки. Перетащите для вращения, нажмите на украшение для выбора.');
+  const editorLabel='Трёхмерная модель парящей ёлки. Перетащите для вращения, нажмите на украшение для выбора.';
+  canvas.setAttribute('aria-label', editorLabel);
   canvas.setAttribute('role', 'img');
   if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
   host.style.background = 'radial-gradient(ellipse at 50% 43%, #213735 0%, #182c2a 38%, #112320 75%, #101f1d 100%)';
@@ -662,6 +663,7 @@ export function createScene(host, onSelect) {
     update,
     measure(next){
       measurement=next;
+      canvas.setAttribute('aria-label',next ? 'Подвесная ёлка из 43 украшений. Высота '+next.ruler.textContent+'. Модель можно вращать.' : editorLabel);
       controls.enableZoom=!next;
       invalidate();
     },
