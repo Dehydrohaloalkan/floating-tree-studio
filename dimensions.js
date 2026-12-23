@@ -1,18 +1,18 @@
 import {bodyCenterOffset,isTopStar} from './model.js';
 
-const tenth=value=>Math.round(value*10)/10;
+const precise=value=>Number(value.toFixed(4));
 
 export function measureTree(items){
   const gap=Math.min(...items.map(item=>item.drop));
   const longest=Math.max(...items.map(item=>item.drop));
   const bottom=Math.max(...items.map(item=>item.drop+item.height));
-  return {gap,height:tenth(bottom-gap),maxGap:tenth(1000-longest+gap)};
+  return {gap,height:precise(bottom-gap),maxGap:precise(1000-longest+gap)};
 }
 
 export function setTreeGap(items,value){
   const {gap,maxGap}=measureTree(items);
-  const delta=tenth(Math.max(0,Math.min(maxGap,value))-gap);
-  for(const item of items)item.drop=tenth(item.drop+delta);
+  const delta=precise(Math.max(0,Math.min(maxGap,value))-gap);
+  for(const item of items)item.drop=precise(item.drop+delta);
 }
 
 // Choose the point on each ornament that stays aligned when resizing the tree.
@@ -71,7 +71,7 @@ export function setTreeHeight(items,{levels,shell},requested){
   }
   const {top}=extent(low);
   for(const entry of levels){
-    items[entry.index].drop=tenth(gap+entry.center*low-entry.offset-top);
+    items[entry.index].drop=precise(gap+entry.center*low-entry.offset-top);
   }
   if(shell){
     const apex=shell.tip.drop+bodyCenterOffset(shell.tip);
@@ -79,8 +79,8 @@ export function setTreeHeight(items,{levels,shell},requested){
     const deepest=Math.max(...depths);
     if(deepest>0)shell.poses.forEach(({item,angle},i)=>{
       const r=shell.radius*depths[i]/deepest;
-      item.x=tenth(r*Math.cos(angle));
-      item.z=tenth(r*Math.sin(angle));
+      item.x=precise(r*Math.cos(angle));
+      item.z=precise(r*Math.sin(angle));
     });
   }
 }

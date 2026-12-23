@@ -1,21 +1,22 @@
+import {tr} from './units.js';
 // Width is across the body. Overall height includes the cap and hanging eye; all dimensions are in cm.
 // The owner measured the largest balls at 8 cm across. Photo-based size classes and other dimensions are estimates.
 export const types = {
-  glitterIce: { name: "Голубой шар с блёстками", color: "#9cbbd0", shape: "ball", finish: "glitter" },
-  pearl: { name: "Серебристый матовый шар", color: "#d4d6dd", shape: "ball", finish: "satin" },
-  mirror: { name: "Зеркальный шар", color: "#dbe0e8", shape: "ball", finish: "mirror" },
-  champagne: { name: "Шар цвета шампанского", color: "#d1c19c", shape: "ball", finish: "satin" },
-  cobalt: { name: "Кобальтовый шар", color: "#174ca9", shape: "ball", finish: "satin" },
-  spiralPearl: { name: "Шар со спиралью", color: "#d6c8d6", shape: "ribbedBall", finish: "satin" },
-  ribbedPearl: { name: "Рифлёный жемчужный шар", color: "#dcd0dc", shape: "ribbedBall", finish: "satin" },
-  facetedStar: { name: "Гранёная звезда", color: "#e1d9e2", shape: "star", finish: "satin" },
-  ribbedStar: { name: "Рифлёная розовая звезда", color: "#dfcdd8", shape: "ribbedStar", finish: "satin" },
-  laceStar: { name: "Ажурная звезда", color: "#c6cad4", shape: "openStar", finish: "glitter" },
-  chromeFinial: { name: "Зеркальная луковка", color: "#dce0e4", shape: "finial", finish: "mirror" },
-  pinkFinial: { name: "Розовая луковка", color: "#ddcbd6", shape: "finial", finish: "satin" },
-  silverFinial: { name: "Серебристая луковка", color: "#cfd1cf", shape: "finial", finish: "satin" },
-  silverIcicle: { name: "Серебристая сосулька", color: "#d1d7df", shape: "icicle", finish: "satin" },
-  pinkIcicle: { name: "Длинная розовая сосулька", color: "#dbbfd2", shape: "icicle", finish: "satin" },
+  glitterIce: { name: tr('Голубой шар с блёстками'), color: "#9cbbd0", shape: "ball", finish: "glitter" },
+  pearl: { name: tr('Серебристый матовый шар'), color: "#d4d6dd", shape: "ball", finish: "satin" },
+  mirror: { name: tr('Зеркальный шар'), color: "#dbe0e8", shape: "ball", finish: "mirror" },
+  champagne: { name: tr('Шар цвета шампанского'), color: "#d1c19c", shape: "ball", finish: "satin" },
+  cobalt: { name: tr('Кобальтовый шар'), color: "#174ca9", shape: "ball", finish: "satin" },
+  spiralPearl: { name: tr('Шар со спиралью'), color: "#d6c8d6", shape: "ribbedBall", finish: "satin" },
+  ribbedPearl: { name: tr('Рифлёный жемчужный шар'), color: "#dcd0dc", shape: "ribbedBall", finish: "satin" },
+  facetedStar: { name: tr('Гранёная звезда'), color: "#e1d9e2", shape: "star", finish: "satin" },
+  ribbedStar: { name: tr('Рифлёная розовая звезда'), color: "#dfcdd8", shape: "ribbedStar", finish: "satin" },
+  laceStar: { name: tr('Ажурная звезда'), color: "#c6cad4", shape: "openStar", finish: "glitter" },
+  chromeFinial: { name: tr('Зеркальная луковка'), color: "#dce0e4", shape: "finial", finish: "mirror" },
+  pinkFinial: { name: tr('Розовая луковка'), color: "#ddcbd6", shape: "finial", finish: "satin" },
+  silverFinial: { name: tr('Серебристая луковка'), color: "#cfd1cf", shape: "finial", finish: "satin" },
+  silverIcicle: { name: tr('Серебристая сосулька'), color: "#d1d7df", shape: "icicle", finish: "satin" },
+  pinkIcicle: { name: tr('Длинная розовая сосулька'), color: "#dbbfd2", shape: "icicle", finish: "satin" },
 };
 
 // u and v are the centre of each item in the original portrait photograph.

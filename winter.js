@@ -1,8 +1,9 @@
+import {tr} from './units.js';
 // The landscape is painted once per resize or lighting change, independently of WebGL.
 const moods=[
-  {name:'Лунный свет',sky:['#050c1f','#0f2549','#416d9a','#ecbfaa'],snow:'#a6c8eb',rock:'#20375c',lights:[0xe6f4ff,0x82bdff]},
-  {name:'Закат',sky:['#180e24','#532444','#c36558','#ffcd88'],snow:'#ffceb4',rock:'#502937',lights:[0xffcb82,0xff7840]},
-  {name:'Сияние',sky:['#041427','#0b3249','#188e93','#afecd6'],snow:'#97e9f4',rock:'#184452',lights:[0xacffed,0x9a8bff]}
+  {name:tr('Лунный свет'),sky:['#050c1f','#0f2549','#416d9a','#ecbfaa'],snow:'#a6c8eb',rock:'#20375c',lights:[0xe6f4ff,0x82bdff]},
+  {name:tr('Закат'),sky:['#180e24','#532444','#c36558','#ffcd88'],snow:'#ffceb4',rock:'#502937',lights:[0xffcb82,0xff7840]},
+  {name:tr('Сияние'),sky:['#041427','#0b3249','#188e93','#afecd6'],snow:'#97e9f4',rock:'#184452',lights:[0xacffed,0x9a8bff]}
 ];
 
 function paint(canvas,theme){
@@ -121,7 +122,7 @@ export function winter(scene){
     scene.spin(on);
     for(const b of spinButtons){
       b.setAttribute('aria-pressed',on);
-      b.setAttribute('aria-label',on?'Остановить вращение':'Вращать ёлку');
+      b.setAttribute('aria-label',on?tr('Остановить вращение'):tr('Вращать ёлку'));
       b.title=b.getAttribute('aria-label');
     }
   };

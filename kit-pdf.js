@@ -1,14 +1,16 @@
+import {tr,fmt,total,us} from './units.js';
 import './vendor/jspdf-4.2.1.min.js';
 import {assetUrl} from './asset-url.js';
 
-const units = value=>Number(value.toFixed(3)).toLocaleString('ru-RU',{useGrouping:false});
+const units = fmt;
+const offset=us?18:0;
 const idText = id=>String(id).padStart(2,'0');
 // The trim rectangle has a 5 mm overlap and fits inside A4 printer margins.
-const tileWidth=188, tileHeight=236, trimX=11, trimY=27;
+const tileWidth=188, tileHeight=236-offset, trimX=11, trimY=27;
 
 async function asset(path) {
   const response = await fetch(assetUrl(path));
-  if (!response.ok) throw new Error('Не удалось загрузить файл комплекта: '+path);
+  if (!response.ok) throw new Error(tr('Не удалось загрузить файл комплекта: ')+path);
   return new Uint8Array(await response.arrayBuffer());
 }
 
@@ -36,10 +38,10 @@ function boardTile(doc, items, settings, labels, row, col, rows, cols) {
   // The two neighbors' 5 mm margins overlap. Each PDF coordinate is in mm.
   const cx = trimX-left, cy = trimY-top;
   doc.setTextColor(18);
-  text(doc,'Круг R '+units(settings.baseRadius)+' см · основание '+units(settings.boardWidth)+' × '+units(settings.boardDepth)+' см',15,12,14);
-  text(doc,'Лист '+(row+1)+'·'+(col+1)+'   /   '+rows+' × '+cols,195,13,11,'right');
-  text(doc,'Наклеить сверху. Окружность — линия выреза, пунктир — габариты основания.',15,16.8,8.5);
-  text(doc,'X вправо, Z к переднему краю. Крестики с номерами — центры отверстий.',15,20.6,8.5);
+  text(doc,tr('Круг R ')+units(settings.baseRadius)+tr(' см · основание ')+units(settings.boardWidth)+' × '+units(settings.boardDepth)+tr(' см'),15,12,14);
+  text(doc,tr('Лист ')+(row+1)+'·'+(col+1)+'   /   '+rows+' × '+cols,195,13,11,'right');
+  text(doc,tr('Наклеить сверху. Окружность — линия выреза, пунктир — габариты основания.'),15,16.8,8.5);
+  text(doc,tr('X вправо, Z к переднему краю. Крестики с номерами — центры отверстий.'),15,20.6,8.5);
   doc.saveGraphicsState();
   doc.rect(trimX-5,trimY-5,tileWidth+10,tileHeight+10,null);
   doc.clip();
@@ -61,7 +63,7 @@ function boardTile(doc, items, settings, labels, row, col, rows, cols) {
   doc.circle(cx,cy,3);
   doc.setTextColor(80);
   text(doc,'+X',cx+hw-2,cy-3,9,'right');
-  text(doc,'+Z · перед',cx+3,cy+hd-3,9);
+  text(doc,tr('+Z · перед'),cx+3,cy+hd-3,9);
   doc.setDrawColor(18);
   doc.setTextColor(18);
   doc.setLineWidth(.28);
@@ -84,24 +86,25 @@ function boardTile(doc, items, settings, labels, row, col, rows, cols) {
   doc.setDrawColor(50);
   for (const x of [trimX,trimX+tileWidth]) for (const y of [trimY,trimY+tileHeight]) cross(doc,x,y,3);
   doc.setTextColor(30);
-  if (row>0) text(doc,'Сверху '+row+'·'+(col+1),78,271,8,'center');
-  if (row<rows-1) text(doc,'Снизу '+(row+2)+'·'+(col+1),132,271,8,'center');
-  if (col>0) text(doc,'Слева '+(row+1)+'·'+col,15,271,8);
-  if (col<cols-1) text(doc,'Справа '+(row+1)+'·'+(col+2),195,271,8,'right');
-  text(doc,'Печать A4, 100 %. Подрежьте один край стыка по пунктиру и совместите угловые метки листов.',15,275.5,8.5);
-  text(doc,'Сверьте контрольный отрезок линейкой. Диаметр сверла подберите под леску и крепление.',15,280,8.5);
-  text(doc,'Контроль · 100 мм',153,286,8.5,'center');
+  if (row>0) text(doc,tr('Сверху ')+row+'·'+(col+1),78,271-offset,8,'center');
+  if (row<rows-1) text(doc,tr('Снизу ')+(row+2)+'·'+(col+1),132,271-offset,8,'center');
+  if (col>0) text(doc,tr('Слева ')+(row+1)+'·'+col,15,271-offset,8);
+  if (col<cols-1) text(doc,tr('Справа ')+(row+1)+'·'+(col+2),195,271-offset,8,'right');
+  text(doc,tr('Печать A4, 100 %. Подрежьте один край стыка по пунктиру и совместите угловые метки листов.'),15,275.5-offset,8.5);
+  text(doc,tr('Сверьте контрольный отрезок линейкой. Диаметр сверла подберите под леску и крепление.'),15,280-offset,8.5);
+  text(doc,tr('Контроль · 100 мм'),153,286-offset,8.5,'center');
   doc.setLineWidth(.28);
-  doc.line(15,285,115,285);
-  for (const x of [15,65,115]) doc.line(x,283,x,287);
+  const gauge=us?101.6:100;
+  doc.line(15,285-offset,15+gauge,285-offset);
+  for (const x of [15,15+gauge/2,15+gauge]) doc.line(x,283-offset,x,287-offset);
 }
 
 function reference(doc,items,photo,aspect=3/4) {
   doc.addPage();
   doc.setTextColor(20);
-  text(doc,'Украшения по номерам',14,18,18);
-  text(doc,'Найдите украшение на фото. Его номер указывает отверстие и строку в монтажной ведомости.',14,26,10);
-  const width=Math.min(182,244*aspect), height=width/aspect, left=(210-width)/2, top=32;
+  text(doc,tr('Украшения по номерам'),14,18,18);
+  text(doc,tr('Найдите украшение на фото. Его номер указывает отверстие и строку в монтажной ведомости.'),14,26,10);
+  const width=Math.min(182,(244-offset)*aspect), height=width/aspect, left=(210-width)/2, top=32;
   doc.addImage(photo,'JPEG',left,top,width,height);
   doc.setDrawColor(255);
   doc.setTextColor(255);
@@ -114,7 +117,7 @@ function reference(doc,items,photo,aspect=3/4) {
     text(doc,idText(item.id),x,y+1.06,9.2,'center');
   }
   doc.setTextColor(45);
-  text(doc,'Украшения без номера в эту ёлку не входят.',14,283,10);
+  text(doc,tr('Украшения без номера в эту ёлку не входят.'),14,283-offset,10);
 }
 
 function assembly(doc,items,types,settings,sums,duplicates) {
@@ -122,26 +125,26 @@ function assembly(doc,items,types,settings,sums,duplicates) {
   const upper=items.length ? Math.min(...items.map(item=>item.drop)) : 0;
   const lower=items.length ? Math.max(...items.map(item=>item.drop+item.height)) : 0;
   const sorted=[...items].sort((a,b)=>a.id-b.id);
-  const perPage=20;
+  const perPage=us?18:20;
   const pages=Math.max(1,Math.ceil(sorted.length/perPage));
-  const title='Подвесы ('+items.length+' шт.) · '+units(sums.free/100)+' м без запаса + '+units(sums.reserve/100)+' м на крепления = '+units(sums.total/100)+' м лески для нарезки.';
+  const title=tr('Подвесы (')+items.length+tr(' шт.) · ')+total(sums.free/100)+tr(' м без запаса + ')+total(sums.reserve/100)+tr(' м на крепления = ')+total(sums.total/100)+tr(' м лески для нарезки.');
   const cols = [14,25,89,114,131,148,171,195];
   for (let page=0;page<pages;page++) {
     doc.addPage();
     doc.setTextColor(20);
-    text(doc,'Монтажная ведомость',14,18,18);
-    text(doc,'Лист '+(page+1)+' из '+pages+' · основание '+units(settings.boardWidth)+' × '+units(settings.boardDepth)+' см · радиус круга '+units(settings.baseRadius)+' см',14,27,10);
-    text(doc,'Вид сверху. X вправо, Z к переднему краю. Отсчёт от центра. Ширина и высота украшений указаны в см.',14,36,10);
-    text(doc,'Подвес измеряется от нижней стороны плиты до ушка. Запас включает оба конца одной лески.',14,42,10);
-    text(doc,'От потолка до основы — '+units(settings.ceilingGap)+' см. От потолка до верхнего ушка — '+units(settings.ceilingGap+upper)+' см.',14,49,10);
-    text(doc,'Высота ёлки от верхнего ушка до нижнего края украшений — '+units(lower-upper)+' см.',14,55,10);
+    text(doc,tr('Монтажная ведомость'),14,18,18);
+    text(doc,tr('Лист ')+(page+1)+tr(' из ')+pages+tr(' · основание ')+units(settings.boardWidth)+' × '+units(settings.boardDepth)+tr(' см · радиус круга ')+units(settings.baseRadius)+tr(' см'),14,27,10);
+    text(doc,tr('Вид сверху. X вправо, Z к переднему краю. Отсчёт от центра. Ширина и высота украшений указаны в см.'),14,36,10);
+    text(doc,tr('Подвес измеряется от нижней стороны плиты до ушка. Запас включает оба конца одной лески.'),14,42,10);
+    text(doc,tr('От потолка до основы — ')+units(settings.ceilingGap)+tr(' см. От потолка до верхнего ушка — ')+units(settings.ceilingGap+upper)+tr(' см.'),14,49,10);
+    text(doc,tr('Высота ёлки от верхнего ушка до нижнего края украшений — ')+units(lower-upper)+tr(' см.'),14,55,10);
     doc.setFontSize(12);
     const titleLines=doc.splitTextToSize(title,182);
     doc.text(titleLines,14,66);
     let y = 66+titleLines.length*5+5;
     if (duplicates.length) {
       doc.setFontSize(9);
-      const note=doc.splitTextToSize('Совпадают центры отверстий: '+duplicates.map(ids=>'№ '+ids.join(' / ')).join(', ')+'.',182);
+      const note=doc.splitTextToSize(tr('Совпадают центры отверстий: ')+duplicates.map(ids=>'№ '+ids.join(' / ')).join(', ')+'.',182);
       doc.text(note,14,y);
       y+=note.length*4+3;
     }
@@ -149,7 +152,7 @@ function assembly(doc,items,types,settings,sums,duplicates) {
     doc.setLineWidth(.28);
     doc.line(14,y,196,y);
     y+=6;
-    const headings = ['№','Украшение','Ш × В','X, см','Z, см','Подвес, см','Запас, см','Отрезок, см'];
+    const headings = ['№',tr('Украшение'),tr('Ш × В'),tr('X, см'),tr('Z, см'),tr('Подвес, см'),tr('Запас, см'),tr('Отрезок, см')];
     headings.forEach((str,i)=>text(doc,str,cols[i],y,8.5,i<2?'left':'right'));
     y+=2;
     const batch=sorted.slice(page*perPage,(page+1)*perPage);
@@ -168,18 +171,18 @@ function assembly(doc,items,types,settings,sums,duplicates) {
 
 export async function assemblyPdf(items,types,settings,labels,sums,duplicates,issues=[],photos=null) {
   const [font, photo] = await Promise.all([fontData(),photos ? null : asset('./reference.jpg')]);
-  const doc = new globalThis.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true,putOnlyUsedFonts:true,precision:5});
+  const doc = new globalThis.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:us?'letter':'a4',compress:true,putOnlyUsedFonts:true,precision:5});
   doc.addFileToVFS('Assembly.ttf',font);
   doc.addFont('Assembly.ttf','Assembly','normal');
   doc.setFont('Assembly','normal');
-  doc.setProperties({title:'Парящая ёлка — шаблон и монтаж',subject:'Шаблон A4 1:1, фотография украшений и ведомость подвесов'});
+  doc.setProperties({title:tr('Парящая ёлка — шаблон и монтаж'),subject:tr('Шаблон A4 1:1, фотография украшений и ведомость подвесов')});
   if(issues.length){
-    text(doc,'Черновик · проверьте расстановку перед разметкой',14,18,15);
+    text(doc,tr('Черновик · проверьте расстановку перед разметкой'),14,18,15);
     doc.setFontSize(10);
     let y=30;
     for(const issue of issues){
       for(const line of doc.splitTextToSize(issue,180)){
-        if(y>278){doc.addPage();y=18;}
+        if(y>278-offset){doc.addPage();y=18;}
         doc.text(line,14,y);y+=5;
       }
       y+=2;

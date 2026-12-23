@@ -5,6 +5,10 @@
 <meta name="theme-color" content="#173f35"><title>Подвесная ёлка из шаров — 3D-конструктор | Подвес</title>
 <meta name="description" content="Спроектируйте парящую ёлку из шаров на леске. Подберите высоту и расположение игрушек в 3D, рассчитайте длину каждой лески и скачайте схему отверстий в PDF.">
 <link rel="canonical" href="https://dehydrohaloalkan.github.io/floating-tree-studio/">
+<link rel="alternate" hreflang="ru" href="https://dehydrohaloalkan.github.io/floating-tree-studio/">
+<link rel="alternate" hreflang="en" href="https://dehydrohaloalkan.github.io/floating-tree-studio/en/">
+<link rel="alternate" hreflang="es" href="https://dehydrohaloalkan.github.io/floating-tree-studio/es/">
+<link rel="alternate" hreflang="x-default" href="https://dehydrohaloalkan.github.io/floating-tree-studio/en/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Подвесная ёлка из шаров — 3D-конструктор | Подвес">
 <meta property="og:description" content="Спроектируйте парящую ёлку из шаров на леске. Подберите высоту и расположение игрушек в 3D, рассчитайте длину каждой лески и скачайте схему отверстий в PDF.">
@@ -83,11 +87,16 @@
 <script src="https://yandex.ru/ads/system/context.js" async></script>
 <script data-page-id="20725048" src="https://yandex.ru/ads/system/ap-loader.js" async></script>
 <!-- End Yandex -->
+<script src="./preferences.js"></script>
 </head>
 <body>
 <header class="top"><div class="frame top-inner">
 <button class="brand" id="home-button" aria-label="Подвес · Главная"><span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="m20 4-9 13 9 4 9-4zM12 19l-5 6 13 6 13-6-5-6M10 28l-5 4 15 7 15-7-5-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span>Подвес</button>
-<a class="assembly-link" href="https://dehydrohaloalkan.github.io/">Как собрать</a>
+<div class="preferences">
+<select id="language" aria-label="Language"><option value="ru">RU</option><option value="en">EN</option><option value="es">ES</option></select>
+<select id="units" aria-label="Units"><option value="metric">cm · m</option><option value="us">in · ft</option></select>
+</div>
+<a class="assembly-link" href="https://dehydrohaloalkan.github.io/?lang=ru">Как собрать</a>
 <div class="header-actions"><button type="button" class="button plain" id="guide" aria-haspopup="dialog" aria-controls="dialog">Справка</button><button type="button" class="button plain" id="config" aria-haspopup="dialog" aria-controls="dialog" hidden><i data-i="settings"></i>Настройки</button><details id="project-files"><summary>Файл проекта</summary><div class="file-menu"><button type="button" class="button plain" id="export-project">Сохранить в файл</button><label class="file-import">Загрузить из файла<input id="import-project" type="file" accept=".json,application/json"></label><p id="file-status" role="status"></p></div></details><button class="button plain" id="switch-set" type="button">Открыть пример</button><button class="button plain" id="photo" hidden aria-label="Фото набора"><i data-i="image"></i><span>Фото набора</span></button><button class="button primary" id="download" hidden><i data-i="download"></i><span>Скачать комплект</span></button></div>
 </div></header>
 <main class="frame" id="welcome">
@@ -107,7 +116,7 @@
 <section class="assembly" aria-labelledby="questions">
 <div><h2 id="questions">Расчёт и сборка</h2>
 <p>В подвесной ёлке каждый шар висит на отдельной леске. Длина подвеса определяет ярус, а положение отверстия в основании задаёт расстояние от центра.</p>
-<a href="https://dehydrohaloalkan.github.io/">Пошаговая инструкция по сборке</a></div>
+<a href="https://dehydrohaloalkan.github.io/?lang=ru">Пошаговая инструкция по сборке</a></div>
 <div class="answers">
 <details open><summary>Сколько лески нужно для подвесной ёлки из 43 украшений?</summary><p>Для исходной модели нужно 35,804 м лески. От основания до ушек всех игрушек в сумме получается 31,504 м. Добавьте по 10 см на каждый из 43 подвесов, и на крепления уйдёт ещё 4,3 м. Запас на один отрезок включает оба узла.</p></details>
 <details><summary>Почему высота ёлки 70 см, а от основания до низа 100 см?</summary><p>В примере от нижней стороны основания до ушка звезды оставлено 30 см. Ещё 70 см занимает сама ёлка от ушка звезды до нижнего края последнего шара.</p></details>

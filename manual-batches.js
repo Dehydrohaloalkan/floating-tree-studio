@@ -1,7 +1,8 @@
-const neutral = {ball:'Шар',ribbedBall:'Рифлёный шар',star:'Гранёная звезда',ribbedStar:'Рифлёная звезда',openStar:'Ажурная звезда',finial:'Луковка',icicle:'Сосулька',bell:'Колокольчик',heart:'Сердце',gift:'Подарок',pinecone:'Шишка',snowflake:'Снежинка'};
+import {tr,fmt,shown,initLengths,readLength} from './units.js';
+const neutral = {ball:tr('Шар'),ribbedBall:tr('Рифлёный шар'),star:tr('Гранёная звезда'),ribbedStar:tr('Рифлёная звезда'),openStar:tr('Ажурная звезда'),finial:tr('Луковка'),icicle:tr('Сосулька'),bell:tr('Колокольчик'),heart:tr('Сердце'),gift:tr('Подарок'),pinecone:tr('Шишка'),snowflake:tr('Снежинка')};
 export const shapes = Object.freeze(neutral);
-const finishes={satin:'Сатин',mirror:'Зеркало',glitter:'Блёстки'};
-const colors = {'#c23b3b':'красный','#e2b44d':'золотой','#d7dde2':'серебристый','#447ac0':'синий','#36866c':'зелёный','#f1e9d8':'белый'};
+const finishes={satin:tr('Сатин'),mirror:tr('Зеркало'),glitter:tr('Блёстки')};
+const colors = {'#c23b3b':tr('красный'),'#e2b44d':tr('золотой'),'#d7dde2':tr('серебристый'),'#447ac0':tr('синий'),'#36866c':tr('зелёный'),'#f1e9d8':tr('белый')};
 const roundBall=shape=>shape==='ball'||shape==='ribbedBall';
 const heightRatio={icicle:3,pinecone:1.65,bell:1.15,heart:1,gift:1,snowflake:1.05};
 const autoHeight=(shape,width)=>Math.round(width*(heightRatio[shape]??1.1)*10)/10;
@@ -62,22 +63,23 @@ export function manualEntry({draft,host,save,changed,escape,option,busy}){
   const formState=draft.batchForm;
   document.dispatchEvent(new CustomEvent('batch-preview',{detail:null}));
   const rows=draft.batches.map(batch=>
-    '<li><span class="batch-chip" style="background:'+batch.color+'"></span><span>'+escape(batch.name)+' · '+finishes[batch.finish||"satin"]+' · '+batch.marks.length+' шт. · '+batch.width+' × '+batch.height+' см</span>'+
-    '<button type="button" class="button plain" data-batch="'+batch.id+'">Изменить</button></li>').join('');
-  host.innerHTML='<h2>Партии украшений</h2>'+
-    (rows?'<ul class="batch-list">'+rows+'</ul>':'')+'<button type="button" class="button plain" id="new-batch" '+(formState?'hidden':'')+'>Добавить партию</button>'+
-    (formState?'<div id="sample"></div><form class="batch-form" id="batch-form" aria-label="Партия украшений"><div class="wiz-fields">'+
-    '<label>Форма<select name="shape">'+Object.entries(shapes).map(([v,n])=>option(v,n,v===formState.shape)).join('')+'</select></label>'+
-    '<label>Цвет<input name="color" list="batch-colors" type="color" value="'+formState.color+'"></label><datalist id="batch-colors">'+Object.keys(colors).map(color=>option(color,colors[color],false)).join('')+'</datalist>'+
-    '<label class="wide">Покрытие<select name="finish">'+Object.entries(finishes).map(([v,n])=>option(v,n,v===formState.finish)).join('')+'</select></label>'+
-    '<label><span id="batch-width-label">Ширина, см</span><input name="width" type="number" step=".1" min=".1" max="100" required value="'+escape(formState.width)+'"></label>'+
-    '<label>Высота с ушком, см<input name="height" type="number" step=".1" min=".1" max="150" value="'+escape(formState.height)+'"></label>'+
-    '<label>Количество, шт.<input name="quantity" type="number" step="1" min="1" max="300" required value="'+escape(formState.quantity)+'"></label>'+
-    '<label>Название (по желанию)<input name="name" maxlength="52" value="'+escape(formState.name)+'"></label></div>'+
-    '<p class="wiz-help">Пустое поле высоты — оценка по форме. Каждый экземпляр получит свой номер и подвес.</p>'+
-    '<div class="wiz-actions"><button type="submit" class="button primary">'+(formState.id?'Сохранить партию':'Добавить в набор')+'</button>'+
-    '<button type="button" class="button plain" id="close-batch">Отмена</button>'+
-    (formState.id?'<button type="button" class="button plain" id="remove-batch">Убрать партию</button>':'')+'</div></form>':'');
+    '<li><span class="batch-chip" style="background:'+batch.color+'"></span><span>'+escape(batch.name)+' · '+finishes[batch.finish||"satin"]+' · '+batch.marks.length+tr(' шт. · ')+fmt(batch.width)+' × '+fmt(batch.height)+tr(' см</span>')+
+    '<button type="button" class="button plain" data-batch="'+batch.id+tr('">Изменить</button></li>')).join('');
+  host.innerHTML=tr('<h2>Партии украшений</h2>')+
+    (rows?'<ul class="batch-list">'+rows+'</ul>':'')+'<button type="button" class="button plain" id="new-batch" '+(formState?'hidden':'')+tr('>Добавить партию</button>')+
+    (formState?tr('<div id="sample"></div><form class="batch-form" id="batch-form" aria-label="Партия украшений"><div class="wiz-fields">')+
+    tr('<label>Форма<select name="shape">')+Object.entries(shapes).map(([v,n])=>option(v,n,v===formState.shape)).join('')+'</select></label>'+
+    tr('<label>Цвет<input name="color" list="batch-colors" type="color" value="')+formState.color+'"></label><datalist id="batch-colors">'+Object.keys(colors).map(color=>option(color,colors[color],false)).join('')+'</datalist>'+
+    tr('<label class="wide">Покрытие<select name="finish">')+Object.entries(finishes).map(([v,n])=>option(v,n,v===formState.finish)).join('')+'</select></label>'+
+    tr('<label><span id="batch-width-label">Ширина, см</span><input name="width" type="number" step=".1" min=".1" max="100" required value="')+escape(formState.width)+'"></label>'+
+    tr('<label>Высота с ушком, см<input name="height" type="number" step=".1" min=".1" max="150" value="')+escape(formState.height)+'"></label>'+
+    tr('<label>Количество, шт.<input name="quantity" type="number" step="1" min="1" max="300" required value="')+escape(formState.quantity)+'"></label>'+
+    tr('<label>Название (по желанию)<input name="name" maxlength="52" value="')+escape(formState.name)+'"></label></div>'+
+    tr('<p class="wiz-help">Пустое поле высоты — оценка по форме. Каждый экземпляр получит свой номер и подвес.</p>')+
+    '<div class="wiz-actions"><button type="submit" class="button primary">'+(formState.id?tr('Сохранить партию'):tr('Добавить в набор'))+'</button>'+
+    tr('<button type="button" class="button plain" id="close-batch">Отмена</button>')+
+    (formState.id?tr('<button type="button" class="button plain" id="remove-batch">Убрать партию</button>'):'')+'</div></form>':'');
+  initLengths(host);
   if(busy){for(const el of host.querySelectorAll('button,input,select'))el.disabled=true;return;}
   const $=id=>document.getElementById(id);
   const open=state=>{draft.batchForm=state;void save();manualEntry({draft,host,save,changed,escape,option,busy});$('batch-form')?.elements.shape.focus();};
@@ -89,17 +91,18 @@ export function manualEntry({draft,host,save,changed,escape,option,busy}){
   if(!formState)return;
   const form=$('batch-form');
   const updateLabels=()=>{
-    $('batch-width-label').textContent=roundBall(form.elements.shape.value)?'Диаметр, см':'Ширина, см';
-    form.elements.height.placeholder='≈ '+Math.min(150,autoHeight(form.elements.shape.value,form.elements.width.valueAsNumber||6));
+    $('batch-width-label').textContent=roundBall(form.elements.shape.value)?tr('Диаметр, см'):tr('Ширина, см');
+    form.elements.height.placeholder='≈ '+shown(Math.min(150,autoHeight(form.elements.shape.value,readLength(form.elements.width)||6)));
   };
   const preview=()=>{
     const f=form.elements;
-    const width=Math.min(100,Math.max(.1,f.width.valueAsNumber||6));
-    const height=Math.min(150,Math.max(.1,f.height.valueAsNumber||autoHeight(f.shape.value,width)));
+    const width=Math.min(100,Math.max(.1,readLength(f.width)||6));
+    const height=Math.min(150,Math.max(.1,readLength(f.height)||autoHeight(f.shape.value,width)));
     document.dispatchEvent(new CustomEvent('batch-preview',{detail:{shape:f.shape.value,color:f.color.value,finish:f.finish.value,width,height}}));
   };
   updateLabels();preview();
-  form.oninput=()=>{Object.assign(formState,Object.fromEntries(new FormData(form)));updateLabels();preview();void save();};
+  const metric=input=>input.value?String(readLength(input)):'';
+  form.oninput=()=>{Object.assign(formState,Object.fromEntries(new FormData(form)),{width:metric(form.elements.width),height:metric(form.elements.height)});updateLabels();preview();void save();};
   $('close-batch').onclick=()=>open(null);
   if($('remove-batch'))$('remove-batch').onclick=()=>{
     const batch=draft.batches.find(b=>b.id===formState.id);
@@ -116,8 +119,8 @@ export function manualEntry({draft,host,save,changed,escape,option,busy}){
     if(!batch){batch={id:'b'+draft.nextId,manual:true,marks:[]};draft.batches.push(batch);}
     const shape=f.shape.value,color=f.color.value,userName=f.name.value.trim();
     const name=userName || shapes[shape]+(colors[color]?' · '+colors[color]:'');
-    Object.assign(batch,{shape,finish:f.finish.value,color,name,userName,width:f.width.valueAsNumber,enteredHeight:f.height.value,
-      height:f.height.value ? f.height.valueAsNumber : Math.min(150,autoHeight(shape,f.width.valueAsNumber))});
+    Object.assign(batch,{shape,finish:f.finish.value,color,name,userName,width:readLength(f.width),enteredHeight:metric(f.height),
+      height:f.height.value ? readLength(f.height) : Math.min(150,autoHeight(shape,readLength(f.width)))});
     // Trim from the end without reusing IDs. Keep all surviving instance edits.
     const removed=new Set(batch.marks.splice(quantity).map(m=>m.id));
     if(removed.size)for(const p of draft.photos)for(const m of p.marks)if(removed.has(m.duplicateOf))delete m.duplicateOf;

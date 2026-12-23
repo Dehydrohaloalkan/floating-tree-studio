@@ -1,8 +1,9 @@
+import {tr,fmt,us,language} from './units.js';
 import {clampPoint,getBaseRadius} from './model.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const number = value => Number(Number(value).toFixed(3));
-const ru = value => number(value).toLocaleString('ru-RU', {useGrouping: false});
+const ru = fmt;
 const itemNumber = id => String(id).padStart(2, '0');
 const escape = value => String(value).replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;'
@@ -69,13 +70,13 @@ export function renderPlan(host, items, types, settings, selected, onSelect, onM
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', [-(halfWidth+46),-(halfDepth+44),2*halfWidth+92,2*halfDepth+92].join(' '));
   svg.setAttribute('role','group');
-  svg.setAttribute('aria-label','Круг радиусом '+ru(getBaseRadius(settings))+' см в центре основания. Вид сверху, ось X направлена вправо, ось Z к переднему краю.');
+  svg.setAttribute('aria-label',tr('Круг радиусом ')+ru(getBaseRadius(settings))+tr(' см в центре основания. Вид сверху, ось X направлена вправо, ось Z к переднему краю.'));
   svg.style.cssText = 'width:100%;height:100%;display:block;overflow:hidden';
   const pins = points.map((point,i) => {
     const item = items[i], type = types[item.type], offset = positions[i];
     const active = String(item.id) === String(selected);
-    const label = 'Отверстие '+itemNumber(item.id)+', '+type.name+', X '+ru(item.x)+', Z '+ru(item.z)+' см. Выбор — Enter.'+
-      (canMove ? ' Стрелки — перемещение.' : '');
+    const label = tr('Отверстие ')+itemNumber(item.id)+', '+type.name+', X '+ru(item.x)+', Z '+ru(item.z)+tr(' см. Выбор — Enter.')+
+      (canMove ? tr(' Стрелки — перемещение.') : '');
     return '<g data-pin="'+escape(item.id)+'" tabindex="0" role="button" aria-pressed="'+active+'" aria-label="'+escape(label)+'" transform="translate('+number(point.x)+' '+number(point.y)+')"'+(active?' class="active"':'')+'>'+
       '<title>'+escape(label)+'</title><circle r="11" fill="transparent"/>'+
       '<circle class="halo" r="10" fill="none" stroke="#9affd7" stroke-width="1.5" opacity="'+(active?1:0)+'"/>'+
@@ -91,10 +92,10 @@ export function renderPlan(host, items, types, settings, selected, onSelect, onM
     '<circle data-base-outline="" r="'+radius+'" fill="#23463c" fill-opacity=".52" stroke="#a8d5bc" stroke-width="1.65"/>'+
     (settings.grid!==false ? gridMarkup(halfWidth,halfDepth,gridStep*scale) : '')+
     '<path d="M'+(-halfWidth)+' 0H'+(halfWidth+12)+' M0 '+(-halfDepth)+'V'+(halfDepth+12)+'" stroke="#87b1a4" stroke-dasharray="3 6" opacity=".65"/>'+
-    '<g fill="#b4d1c8" font-size="12"><text x="'+(halfWidth+15)+'" y="4">+X</text><text text-anchor="middle" y="'+(halfDepth+31)+'">+Z · ПЕРЕД</text>'+
-    '<text text-anchor="middle" y="'+(-halfDepth-30)+'">X · '+ru(boardWidth)+' см</text>'+
-    '<text text-anchor="middle" y="'+(-halfDepth-11)+'" fill="#d0f4dc">Основа · R '+ru(getBaseRadius(settings))+' см</text>'+
-    '<text text-anchor="middle" transform="translate('+(-halfWidth-17)+' 0) rotate(-90)">Z · '+ru(boardDepth)+' см</text></g>'+
+    '<g fill="#b4d1c8" font-size="12"><text x="'+(halfWidth+15)+'" y="4">+X</text><text text-anchor="middle" y="'+(halfDepth+31)+tr('">+Z · ПЕРЕД</text>')+
+    '<text text-anchor="middle" y="'+(-halfDepth-30)+'">X · '+ru(boardWidth)+tr(' см</text>')+
+    '<text text-anchor="middle" y="'+(-halfDepth-11)+tr('" fill="#d0f4dc">Основа · R ')+ru(getBaseRadius(settings))+tr(' см</text>')+
+    '<text text-anchor="middle" transform="translate('+(-halfWidth-17)+' 0) rotate(-90)">Z · '+ru(boardDepth)+tr(' см</text></g>')+
     '<path d="M-4 -4L4 4 M-4 4L4 -4" stroke="#b5cec2"/>'+pins.join('')+'</g>';
   host.replaceChildren(svg, live);
   if (focusId) [...svg.querySelectorAll('[data-pin]')].find(pin=>pin.dataset.pin===focusId)?.focus({preventScroll:true});
@@ -111,7 +112,7 @@ export function renderPlan(host, items, types, settings, selected, onSelect, onM
     return {x: local.x / scale, z: local.y / scale};
   }
   function commit(item, pos) {
-    live.textContent = 'Отверстие '+itemNumber(item.id)+'. X '+ru(pos.x)+' см, Z '+ru(pos.z)+' см.';
+    live.textContent = tr('Отверстие ')+itemNumber(item.id)+'. X '+ru(pos.x)+tr(' см, Z ')+ru(pos.z)+tr(' см.');
     onMove(item.id, pos.x, pos.z);
   }
   let drag;
@@ -194,13 +195,13 @@ function printBoard(items, settings) {
     '<circle r="'+radius+'" stroke="#222" stroke-width=".4" fill="none"/>'+
     '<path d="M-'+hw+' 0H'+hw+' M0 -'+hd+'V'+hd+'" stroke="#aaa" stroke-width=".2" stroke-dasharray="4 2 1 2"/>'+
     '<circle r="3" fill="none" stroke="#888" stroke-width=".25"/>'+
-    '<g font-size="3.2" fill="#444"><text x="'+(hw-2)+'" y="-3" text-anchor="end">+X</text><text x="3" y="'+(hd-3)+'">+Z · перед</text></g>'+
+    '<g font-size="3.2" fill="#444"><text x="'+(hw-2)+'" y="-3" text-anchor="end">+X</text><text x="3" y="'+(hd-3)+tr('">+Z · перед</text></g>')+
     holes.join('')+'</g>';
 }
 
 function gauge(x, y) {
-  return '<g transform="translate('+x+' '+y+')" fill="#111" font-family="Arial,sans-serif"><path d="M0 0H100 M0 -2.3V2.3 M50 -1.5V1.5 M100 -2.3V2.3" stroke="#111" stroke-width=".28"/>'+
-    '<text x="50" y="-2.5" text-anchor="middle" font-size="3">Контроль · 100 мм</text></g>';
+  return '<g transform="translate('+x+' '+y+')" fill="#111" font-family="Arial,sans-serif"><path transform="scale('+(us?1.016:1)+' 1)" d="M0 0H100 M0 -2.3V2.3 M50 -1.5V1.5 M100 -2.3V2.3" stroke="#111" stroke-width=".28"/>'+
+    tr('<text x="50" y="-2.5" text-anchor="middle" font-size="3">Контроль · 100 мм</text></g>');
 }
 
 function download(name, type, content) {
@@ -213,13 +214,13 @@ function download(name, type, content) {
 
 function planSvg(items, settings) {
   const width=settings.boardWidth*10, height=settings.boardDepth*10;
-  const title='Круг R '+ru(getBaseRadius(settings))+' см · основание '+ru(settings.boardWidth)+' × '+ru(settings.boardDepth)+' см';
+  const title=tr('Круг R ')+ru(getBaseRadius(settings))+tr(' см · основание ')+ru(settings.boardWidth)+' × '+ru(settings.boardDepth)+tr(' см');
   // The outer SVG is the physical foam sheet. Put the legend inside its boundary.
   const svg = '<svg xmlns="'+SVG+'" width="'+width+'mm" height="'+height+'mm" viewBox="0 0 '+width+' '+height+'">'+
-    '<title>'+title+'</title><desc>Вид сверху. Наклеить на верхнюю сторону. Центр (0, 0), +X вправо, +Z к переднему краю. Крестики — центры сверления.</desc>'+
+    '<title>'+title+tr('</title><desc>Вид сверху. Наклеить на верхнюю сторону. Центр (0, 0), +X вправо, +Z к переднему краю. Крестики — центры сверления.</desc>')+
     '<rect width="100%" height="100%" fill="white"/>'+
     '<g font-family="Arial,sans-serif" fill="#333"><text x="4" y="7" font-size="3.8">'+title+'</text>'+
-    '<text x="4" y="12" font-size="2.8">Вид сверху · окружность — линия выреза · пунктир — габариты основания · крестики — центры отверстий</text></g>'+
+    tr('<text x="4" y="12" font-size="2.8">Вид сверху · окружность — линия выреза · пунктир — габариты основания · крестики — центры отверстий</text></g>')+
     gauge(4,height-4)+
     '<g transform="translate('+width/2+' '+height/2+')">'+printBoard(items,settings)+'</g></svg>';
   return svg;
@@ -243,11 +244,11 @@ function sharedHoles(items) {
 
 function listCsv(items, types, settings) {
   const allowance = Number(settings.allowance) || 0;
-  const rows = [['№','Украшение','X вправо от центра, см','Z к переднему краю от центра, см','От низа плиты до ушка, см','Ширина, см','Высота с ушком, см','Запас на крепление, см','Отрезок лески с запасом, см']];
+  const rows = [['№',tr('Украшение'),tr('X вправо от центра, см'),tr('Z к переднему краю от центра, см'),tr('От низа плиты до ушка, см'),tr('Ширина, см'),tr('Высота с ушком, см'),tr('Запас на крепление, см'),tr('Отрезок лески с запасом, см')]];
   for (const item of items) rows.push([item.id,types[item.type].name.replace(/^(?=[=+@\-\t\r])/, "'"),ru(item.x),ru(item.z),ru(item.drop),ru(item.width),ru(item.height),ru(allowance),ru(item.drop+allowance)]);
   const totals = lengths(items,allowance);
-  rows.push(['','Итого, см','','',ru(totals.free),'','',ru(totals.reserve),ru(totals.total)]);
-  const content = rows.map(row=>row.map(field=>'"'+String(field).replaceAll('"','""')+'"').join(';')).join('\r\n');
+  rows.push(['',tr('Итого, см'),'','',ru(totals.free),'','',ru(totals.reserve),ru(totals.total)]);
+  const content = rows.map(row=>row.map(field=>'"'+String(field).replaceAll('"','""')+'"').join(language==='en'?',':';')).join('\r\n');
   return '\uFEFF'+content+'\r\n';
 }
 
@@ -262,10 +263,10 @@ export async function downloadKit(items,types,settings,issues=[],photos=null) {
     import('./vendor/fflate-0.8.3.js')
   ]);
   const zip = zipSync({
-    '01_Шаблон_A4_и_монтаж.pdf':[pdf,{level:0}],
-    '02_Шаблон_1к1.svg':strToU8(planSvg(snapshot,config)),
-    '03_Ведомость_подвесов.csv':strToU8(listCsv(snapshot,types,config))
+    [tr('01_Шаблон_A4_и_монтаж.pdf')]:[pdf,{level:0}],
+    [tr('02_Шаблон_1к1.svg')]:strToU8(planSvg(snapshot,config)),
+    [tr('03_Ведомость_подвесов.csv')]:strToU8(listCsv(snapshot,types,config))
   },{level:6});
-  const styleName=config.layoutStyle==='scatter'?'Россыпь':'Кольца';
-  download((issues.length?'Черновик_':'')+'Парящая_ёлка_'+styleName+'_'+config.boardWidth+'x'+config.boardDepth+'см_R'+config.baseRadius+'см_'+snapshot.length+'шт.zip','application/zip',zip);
+  const styleName=config.layoutStyle==='scatter'?tr('Россыпь'):tr('Кольца');
+  download((issues.length?tr('Черновик_'):'')+tr('Парящая_ёлка_')+styleName+'_'+fmt(config.boardWidth)+'x'+fmt(config.boardDepth)+tr('см_R')+fmt(config.baseRadius)+tr('см_')+snapshot.length+tr('шт.zip'),'application/zip',zip);
 }

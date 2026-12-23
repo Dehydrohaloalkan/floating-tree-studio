@@ -1,3 +1,4 @@
+import {tr,fmt} from './units.js';
 import * as THREE from './vendor/three.module.min.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { mountHeight } from './inventory.js';
@@ -217,7 +218,7 @@ function disposeLines(group) {
 export function createScene(host, onSelect) {
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;cursor:grab;position:absolute;inset:0';
-  const editorLabel='Трёхмерная модель парящей ёлки. Перетащите для вращения, нажмите на украшение для выбора.';
+  const editorLabel=tr('Трёхмерная модель парящей ёлки. Перетащите для вращения, нажмите на украшение для выбора.');
   canvas.setAttribute('aria-label', editorLabel);
   canvas.setAttribute('role', 'img');
   if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
@@ -437,7 +438,7 @@ export function createScene(host, onSelect) {
     const maxRadius = Math.min(settings.boardWidth ?? 43,settings.boardDepth ?? 59)/2;
     baseRadius = clamp(settings.baseRadius ?? 21.5,0,maxRadius);
     ceilingGap = Math.max(0,settings.ceilingGap ?? 0);
-    ceilingLabel.textContent = 'Потолок · ' + ceilingGap.toLocaleString('ru-RU') + ' см до основы';
+    ceilingLabel.textContent = tr('Потолок · ') + fmt(ceilingGap) + tr(' см до основы');
     depth = Math.max(15, ...items.map(item => item.drop + item.height));
     halfX = Math.max(baseRadius, ...items.map(item => Math.abs(item.x) + item.width / 2));
     halfZ = Math.max(baseRadius, ...items.map(item => Math.abs(item.z) + item.width / 2));
@@ -722,13 +723,13 @@ export function createScene(host, onSelect) {
     sample(active){
       board.visible=edge.visible=!active;
       controls.enableZoom=!active;
-      canvas.setAttribute('aria-label',active?'Предпросмотр украшения в 3D':editorLabel);
+      canvas.setAttribute('aria-label',active?tr('Предпросмотр украшения в 3D'):editorLabel);
     },
     measure(next){
       measurement=next;
       gleams.clear();
       if(next)for(const item of items)if(item.id%7===1||item.id===2||item.id===27)glint(item);
-      canvas.setAttribute('aria-label',next ? 'Подвесная ёлка. Высота '+next.ruler.textContent+'. Модель можно вращать.' : editorLabel);
+      canvas.setAttribute('aria-label',next ? tr('Подвесная ёлка. Высота ')+next.ruler.textContent+tr('. Модель можно вращать.') : editorLabel);
       controls.enableZoom=!next;
       board.visible=edge.visible=!next;
       controls.minPolarAngle=next ? 1.24 : .008;

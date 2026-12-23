@@ -1,3 +1,4 @@
+import {tr,fmt} from './units.js';
 import {inventory, types, mountHeight} from './inventory.js';
 
 const round = n => Math.round(n * 10) / 10;
@@ -483,7 +484,7 @@ function customRings(rest,tip,random,radius,height,clearance) {
 
 function arrangePhotos(items,settings,style,seed,catalog) {
   const tip=items.find(isTopStar);
-  if(!tip)return {error:'Выберите украшение для верхушки.'};
+  if(!tip)return {error:tr('Выберите украшение для верхушки.')};
   const trial=items.map(item=>({...item}));
   const top=trial.find(isTopStar);
   Object.assign(top,{x:0,z:0,drop:Number.isFinite(tip.drop)?tip.drop:defaultTreeGap});
@@ -513,17 +514,17 @@ function arrangePhotos(items,settings,style,seed,catalog) {
     Object.assign(settings,{layoutStyle:style,layoutSeed:seed});
     return null;
   }
-  return {error:'Не удалось развести украшения и лески при радиусе '+getBaseRadius(settings).toLocaleString('ru-RU')+
-    ' см и высоте '+height.toLocaleString('ru-RU')+' см. Увеличьте основание или высоту ёлки.'};
+  return {error:tr('Не удалось развести украшения и лески при радиусе ')+fmt(getBaseRadius(settings))+
+    tr(' см и высоте ')+fmt(height)+tr(' см. Увеличьте основание или высоту ёлки.')};
 }
 
 export function shuffleTree(items,settings,style = settings.layoutStyle ?? 'rings',{seed,catalog=types} = {}) {
-  if (style !== 'rings' && style !== 'scatter') return {error:'Выберите схему «Кольца» или «Россыпь».'};
+  if (style !== 'rings' && style !== 'scatter') return {error:tr('Выберите схему «Кольца» или «Россыпь».')};
   if (settings.customSet) return arrangePhotos(items,settings,style,seed ?? Math.floor(Math.random()*4294967296),catalog);
   if (items.length !== activeInventory.length || !items.some(isTopStar))
-    return {error:'Для этой раскладки нужны 43 украшения и гранёная звезда №02.'};
+    return {error:tr('Для этой раскладки нужны 43 украшения и гранёная звезда №02.')};
   if (![settings.boardWidth, settings.boardDepth].every(v => Number.isFinite(v) && v > 0) || items.some(o => !(o.width > 0 && o.height > 0 && Number.isFinite(o.width) && Number.isFinite(o.height))))
-    return {error:'Укажите положительные конечные размеры основы и украшений.'};
+    return {error:tr('Укажите положительные конечные размеры основы и украшений.')};
   const chosenSeed = Number.isInteger(seed) ? seed >>> 0 : Math.floor(Math.random()*4294967296);
   const random = randomFrom(chosenSeed);
   const recipe = style === 'scatter' ? scatterRecipe(items,random) : null;
@@ -540,9 +541,9 @@ export function shuffleTree(items,settings,style = settings.layoutStyle ?? 'ring
       return null;
     }
   }
-  const radius = getBaseRadius(settings).toLocaleString('ru-RU');
-  return {error:'В круге радиусом ' + radius + ' см не удалось разместить все украшения с зазором. Проверьте размеры украшений или увеличьте радиус основания' +
-    (recipe ? ' либо высоту ёлки.' : '.')};
+  const radius = fmt(getBaseRadius(settings));
+  return {error:tr('В круге радиусом ') + radius + tr(' см не удалось разместить все украшения с зазором. Проверьте размеры украшений или увеличьте радиус основания') +
+    (recipe ? tr(' либо высоту ёлки.') : '.')};
 }
 
 // Ball silhouettes are ellipsoids. For sculpted shapes with no measured depth,
@@ -595,41 +596,41 @@ export function layoutIssues(items,settings,catalog=types) {
   const issues = [], ordered = [];
   for (const item of items) {
     if (![item.x,item.z,item.drop,item.width,item.height].every(Number.isFinite) || item.drop < 0 || item.width <= 0 || item.height <= 0) {
-      issues.push(no(item) + ' — проверьте размеры, координаты и длину лески.');
+      issues.push(no(item) + tr(' — проверьте размеры, координаты и длину лески.'));
       continue;
     }
     const radius = Math.hypot(item.x,item.z);
     const edgeDistance = Math.min(settings.boardWidth/2 - Math.abs(item.x), settings.boardDepth/2 - Math.abs(item.z));
-    if (radius > getBaseRadius(settings)+epsilon) issues.push('Отверстие ' + no(item) + ' выходит за окружность основания.');
-    else if (edgeDistance < -epsilon) issues.push('Отверстие ' + no(item) + ' выходит за край основания.');
+    if (radius > getBaseRadius(settings)+epsilon) issues.push(tr('Отверстие ') + no(item) + tr(' выходит за окружность основания.'));
+    else if (edgeDistance < -epsilon) issues.push(tr('Отверстие ') + no(item) + tr(' выходит за край основания.'));
     ordered.push({item, center:bodyCenter(item), radius, edge:radius + item.width/2, parts:collisionParts(item,catalog)});
   }
   ordered.sort((a,b) => a.center-b.center);
   const top = ordered[0];
   if (!top) return issues;
-  const wanted = settings.customSet ? 'выбранное украшение №' + settings.topId : 'гранёную звезду №02';
-  if (!isTopStar(top.item)) issues.push('На вершине ' + no(top.item) + '. Поднимите ' + wanted + ' выше остальных украшений.');
-  if (top.radius > epsilon) issues.push('Отверстие верхнего украшения ' + no(top.item) + ' должно быть в центре основы (X = 0, Z = 0).');
+  const wanted = settings.customSet ? tr('выбранное украшение №') + settings.topId : tr('гранёную звезду №02');
+  if (!isTopStar(top.item)) issues.push(tr('На вершине ') + no(top.item) + tr('. Поднимите ') + wanted + tr(' выше остальных украшений.'));
+  if (top.radius > epsilon) issues.push(tr('Отверстие верхнего украшения ') + no(top.item) + tr(' должно быть в центре основы (X = 0, Z = 0).'));
   for (let i = 1; i < ordered.length; i++) {
     const lower = ordered[i];
     if (lower.center - top.center <= levelTolerance + epsilon)
-      issues.push(no(lower.item) + ' и ' + no(top.item) + ' делят вершину. Оставьте наверху ' + wanted + '.');
+      issues.push(no(lower.item) + tr(' и ') + no(top.item) + tr(' делят вершину. Оставьте наверху ') + wanted + '.');
     let widest = null;
     for (let j = 0; j < i; j++) {
       const upper = ordered[j], a = upper.item, b = lower.item;
       if (settings.layoutStyle !== 'scatter' && lower.center - upper.center > levelTolerance + epsilon && (!widest || upper.edge > widest.edge)) widest = upper;
       const distance = Math.hypot(a.x-b.x,a.z-b.z);
-      if (distance < epsilon) issues.push('Лески ' + no(a) + ' и ' + no(b) + ' совпадают в одном отверстии.');
+      if (distance < epsilon) issues.push(tr('Лески ') + no(a) + tr(' и ') + no(b) + tr(' совпадают в одном отверстии.'));
       if (upper.item.drop <= b.drop + epsilon && distance <= lineRadius(upper.parts,b.drop) + epsilon)
-        issues.push('Леска ' + no(b) + ' касается украшения ' + no(a) + ' по его габаритам.');
+        issues.push(tr('Леска ') + no(b) + tr(' касается украшения ') + no(a) + tr(' по его габаритам.'));
       if (lower.item.drop <= a.drop + epsilon && distance <= lineRadius(lower.parts,a.drop) + epsilon)
-        issues.push('Леска ' + no(a) + ' касается украшения ' + no(b) + ' по его габаритам.');
+        issues.push(tr('Леска ') + no(a) + tr(' касается украшения ') + no(b) + tr(' по его габаритам.'));
       const touch = upper.parts.some(p => lower.parts.some(q =>
         distance <= p.radius+q.radius+epsilon && distance <= overlapRadius(p,q)+epsilon));
-      if (touch) issues.push('Украшения ' + no(a) + ' и ' + no(b) + ' соприкасаются по габаритам.');
+      if (touch) issues.push(tr('Украшения ') + no(a) + tr(' и ') + no(b) + tr(' соприкасаются по габаритам.'));
     }
     if (widest && lower.radius + epsilon < widest.edge)
-      issues.push('Отверстие ' + no(lower.item) + ' слишком близко к оси. Внешний край верхнего украшения ' + no(widest.item) + ' требует радиуса не меньше ' + (Math.ceil(widest.edge*10)/10).toLocaleString('ru-RU') + ' см.');
+      issues.push(tr('Отверстие ') + no(lower.item) + tr(' слишком близко к оси. Внешний край верхнего украшения ') + no(widest.item) + tr(' требует радиуса не меньше ') + fmt((Math.ceil(widest.edge*10)/10)) + tr(' см.'));
   }
   return issues;
 }

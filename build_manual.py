@@ -51,8 +51,9 @@ def stylesheet(match):
     return '<style>\n' + css + '\n</style>'
 
 
-def build():
-    html = (DIST / 'index.html').read_text()
+def build(folder=DIST):
+    html = (folder / 'index.html').read_text().replace('href="../','href="./').replace('src="../','src="./')
+    html = html.replace('<script src="./preferences.js"></script>', '<script>globalThis.PODVES_MANUAL_ONLY=true;'+(DIST/'preferences.js').read_text()+'</script>')
     # Standalone copies must never request remote ads.
     html = re.sub(r'<!-- Yandex Autoplacement .*?<!-- End Yandex -->\n', '', html, flags=re.S)
     if 'yandex.ru/ads/' in html:
@@ -75,7 +76,7 @@ def build():
     license_files = [DIST/'fonts/OFL.txt', *sorted((DIST/'vendor').glob('*LICENSE.txt'))]
     licenses = '\n\n'.join(path.name + '\n' + path.read_text() for path in license_files)
     html = html.replace('</body>', '<script type="text/plain" id="licenses">' + licenses + '</script>\n</body>', 1)
-    target = DIST / 'manual.html'
+    target = folder / 'manual.html'
     temp = target.with_suffix('.html.tmp')
     temp.write_text(html)
     temp.replace(target)
@@ -83,4 +84,7 @@ def build():
 
 
 if __name__ == '__main__':
-    build()
+    from build_locales import localize, PLANNER, LANGS
+    localize(DIST,PLANNER)
+    for suffix in LANGS.values():
+        build(DIST/suffix)

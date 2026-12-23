@@ -237,3 +237,36 @@ body:has(#editor:not([hidden])) .top{z-index:3}
 .viewer-expanded body:has(#editor:not([hidden])) .top{z-index:0}
 #editor .work-view:has(#plan:not([hidden])) .stage-tools{display:none}
 #editor .collection .card img{max-height:90px}
+
+.preferences{display:flex;align-items:center;gap:3px;padding:3px;border-radius:20px;background:#ffffff0d;border:1px solid #ffffff30;color:#ffdfab}
+.preferences select{color:inherit;background:transparent;border:none;height:32px;width:auto;min-width:0;padding:0 4px;font:600 13px system-ui;cursor:pointer;border-radius:15px;color-scheme:dark;appearance:auto}
+.preferences select:hover,.preferences select:focus-visible{background:#ffffff18}
+.preferences option{background:#101f36;color:white}
+
+.top .top-inner{height:auto;flex-wrap:wrap;row-gap:6px;padding-block:8px}
+.top .header-actions{flex-wrap:wrap}
+@media(max-width:1250px){
+ body:has(#editor:not([hidden])) .top-inner{justify-content:space-between}
+ body:has(#editor:not([hidden])) .header-actions{display:contents}
+ body:has(#editor:not([hidden])) #download{order:-1;margin-left:auto}
+ body:has(#editor:not([hidden])) .top .brand{order:-3;margin-right:0}
+ body:has(#editor:not([hidden])) .preferences{order:-2}
+}
+@media(max-width:740px){
+ .top .top-inner{gap:6px}
+ .preferences{margin-left:auto;gap:0;padding:1px}
+ .preferences select{font-size:12px;padding:0 1px}
+ .top .header-actions:has(#download[hidden]){margin-left:0}
+ body:has(#welcome:not([hidden])) .top #guide{display:none}
+ body:has(#editor:not([hidden])) .top .brand{margin-right:0}
+}
+@media(max-width:405px){
+ body:has(#welcome:not([hidden])) .top .brand{font-size:0;gap:0}
+ body:has(#welcome:not([hidden])) .top .preferences{margin:auto}
+ #editor .metrics{display:grid;grid-template-columns:1fr 1.4fr;row-gap:12px}
+ #editor .metrics>div:nth-child(odd){padding-left:0;border-left:none}
+ .hero .choices button{padding-inline:6px}
+}
+.preferences #language{width:53px}
+@media(max-width:740px){.preferences #language{width:46px}}
+#editor .num-wrap input{width:7ch}
