@@ -90,6 +90,24 @@
 <script src="../preferences.js"></script>
 </head>
 <body>
+<!-- Yandex.Metrika counter -->
+<script>
+if (globalThis.podves) {
+    (function(m,e,t,r,i,k,a){
+        m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
+        m[i].l=1*new Date();
+        for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
+        k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
+    })(window,document,'script','https://mc.yandex.ru/metrika/tag.js?id=115409952','ym');
+
+    ym(115409952, 'init', {ssr:true, webvisor:true, clickmap:true, ecommerce:"dataLayer", referrer:document.referrer, url:location.href, accurateTrackBounce:true, trackLinks:true});
+    podves.goal = name => {
+        try { window.ym?.(115409952, 'reachGoal', name); } catch { /* Analytics must not interrupt the editor. */ }
+    };
+}
+</script>
+<noscript><div><img src="https://mc.yandex.ru/watch/115409952" style="position:absolute; left:-9999px;" alt=""></div></noscript>
+<!-- /Yandex.Metrika counter -->
 <header class="top"><div class="frame top-inner">
 <button class="brand" id="home-button" aria-label="Podves · Home"><span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="m20 4-9 13 9 4 9-4zM12 19l-5 6 13 6 13-6-5-6M10 28l-5 4 15 7 15-7-5-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span>Podves</button>
 <div class="preferences">
@@ -136,10 +154,10 @@
 <button type="button" data-step="3">3. Topper</button>
 <button type="button" data-step="4">4. Model</button>
 </nav>
-<div id="wizard-panel"></div>
+<div class="ym-hide-content" id="wizard-panel"></div>
 <p class="wizard-message" id="wizard-message" role="status"></p>
 </div>
-<main class="frame" id="editor" hidden>
+<main class="frame ym-hide-content" id="editor" hidden>
 <section class="intro"><div><h1>My tree</h1></div>
 <div class="metrics"><div><span>Ornaments</span><strong id="count">43 <small>pcs.</small></strong></div><div><span>Total drop</span><strong id="height">—</strong></div><div><span>Base</span><strong id="board-size">—</strong></div><div><span>Total line</span><strong id="line-total">—</strong></div></div>
 </section>
@@ -182,6 +200,6 @@
 <details id="conflicts" class="conflicts" hidden><summary id="conflict-summary"></summary><ul id="issues"></ul></details>
 <section class="collection"><div class="collection-head"><div class="collection-title"><h2>Ornament collection</h2><span id="types-count"></span></div><div class="rack-tools"><label class="filter"><i data-i="filter"></i><select id="filter" aria-label="Filter by shape"><option value="all">All shapes</option><option value="ball">Balls</option><option value="star">Stars</option><option value="finial">Finials</option><option value="icicle">Icicles</option><option value="figurines">Figures</option></select><i data-i="chevron"></i></label><div class="rack-arrows"><button id="prev" aria-label="Previous types"><i data-i="left"></i></button><button id="next" aria-label="Next types"><i data-i="right"></i></button></div></div></div><div id="rack" aria-label="Ornament types"></div></section>
 </main>
-<dialog id="dialog" aria-labelledby="dialog-title"><div class="dialog-header"><h2 id="dialog-title"></h2><button class="icon-btn" id="close" aria-label="Close"><i data-i="close"></i></button></div><div id="dialog-body"></div></dialog>
+<dialog class="ym-hide-content" id="dialog" aria-labelledby="dialog-title"><div class="dialog-header"><h2 id="dialog-title"></h2><button class="icon-btn" id="close" aria-label="Close"><i data-i="close"></i></button></div><div id="dialog-body"></div></dialog>
 <div class="toast" role="status" id="toast"></div>
 </body></html>

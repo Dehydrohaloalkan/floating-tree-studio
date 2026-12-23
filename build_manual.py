@@ -56,8 +56,9 @@ def build(folder=DIST):
     html = html.replace('<script src="./preferences.js"></script>', '<script>globalThis.PODVES_MANUAL_ONLY=true;'+(DIST/'preferences.js').read_text()+'</script>')
     # Standalone copies must never request remote ads.
     html = re.sub(r'<!-- Yandex Autoplacement .*?<!-- End Yandex -->\n', '', html, flags=re.S)
-    if 'yandex.ru/ads/' in html:
-        raise ValueError('External advertising code in standalone build')
+    html = re.sub(r'<!-- Yandex\.Metrika counter -->.*?<!-- /Yandex\.Metrika counter -->\n', '', html, flags=re.S)
+    if 'yandex.ru/ads/' in html or 'mc.yandex.ru' in html:
+        raise ValueError('External advertising or analytics code in standalone build')
     html = re.sub(r'<link rel="stylesheet" href="\./([^"]+)">', stylesheet, html)
     paths = [DIST / 'reference.jpg', DIST / 'vendor/LiberationSans-Regular.ttf', *sorted((DIST/'thumbs').glob('*.png'))]
     assets = {'./' + str(path.relative_to(DIST)): asset(path) for path in paths}

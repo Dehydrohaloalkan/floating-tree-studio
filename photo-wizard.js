@@ -414,6 +414,7 @@ export async function setupWizard({example,activate,onNotice,preview}) {
         buildBounds=null;
         draft.layout={revision:draft.revision,types,items,settings};
         busy=false;go(4);
+        globalThis.podves.goal?.('tree_created');
       } catch {
         busy=false;transient=tr('Не удалось собрать модель из этого набора. Проверьте размеры и состав набора.');show();
       }
