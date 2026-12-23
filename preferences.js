@@ -11,11 +11,7 @@
   const base=new URL(language==='ru'?'./':'../',url);
   const page=lang=>new URL(lang==='ru'?'./':lang+'/',base);
   const preferred=get('language')||({ru:'ru',es:'es'}[navigator.language.split('-')[0]]||'en');
-  if(!offline && language==='ru' && ['es','en'].includes(preferred) && !url.searchParams.has('lang')){
-    const next=page(preferred);
-    location.replace(next.href+location.search+location.hash);
-    return;
-  }
+  // Every language has a stable URL. Suggest a preferred language without redirecting.
   const format=n=>n.toLocaleString(language,{maximumFractionDigits:2,useGrouping:false});
   // Only for fixed copy and labels. Project values and user text never pass through here.
   function measures(text){
@@ -40,6 +36,11 @@
     for(const option of languages.options){
       if(option.value!==language)option.textContent={ru:'Русский',en:'English',es:'Español'}[option.value];
     }
+    if(preferred!==language){
+      const option=Array.from(languages.options).find(item=>item.value===preferred);
+      if(option)languages.prepend(option);
+      languages.value=language;
+    }
     languages.hidden=offline;
     units.value=us?'us':'metric';
     if(us){
@@ -59,18 +60,11 @@
       const next=offline?new URL(location.href):page(lang);
       next.hash=location.hash;
       if(globalThis.podves.beforeChange && !await globalThis.podves.beforeChange(next)){
-        const [languageLabel,unitsLabel]={
-      ru:['Язык','Единицы измерения'],en:['Language','Measurement units'],es:['Idioma','Unidades de medida']
-    }[language];
-    languages.setAttribute('aria-label',languageLabel);
-    units.setAttribute('aria-label',unitsLabel);
-    languages.value=language;
-    for(const option of languages.options){
-      if(option.value!==language)option.textContent={ru:'Русский',en:'English',es:'Español'}[option.value];
-    }units.value=system;return;
+        languages.value=language;
+        units.value=us?'us':'metric';
+        return;
       }
       if(lang!==language)set('language',lang);
-      if(lang==='ru')next.searchParams.set('lang','ru');
       set('units',units.value);
       if(get('units')!==units.value)next.searchParams.set('units',units.value);
       else next.searchParams.delete('units');

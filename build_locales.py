@@ -15,6 +15,7 @@ PHRASE = re.compile(r'[а-яА-ЯёЁ]+(?:[а-яА-ЯёЁ0-9A-Za-z.,:?! ·«»()
 
 def localize(folder, address):
     template = (folder/'index.html').read_text()
+    template = re.sub(r'<nav class="language-links">.*?</nav>', '', template)
     links = '\n'.join(f'<link rel="alternate" hreflang="{lang}" href="{address}{suffix}">'
                       for lang,suffix in {**LANGS,'x-default':'en/'}.items())
     template = re.sub(r'<link rel="alternate" hreflang=.*?\n','',template)
@@ -30,14 +31,19 @@ def localize(folder, address):
             html = html.replace('3D-diseñador','Diseñador 3D').replace('3D-modelo','Modelo 3D')
             html = html.replace('href="./','href="../').replace('src="./','src="../').replace('url(./ridge','url(../ridge')
             html = re.sub(r'(?<!hreflang="ru" href=")'+re.escape(address)+r'(?=["#])',address+suffix,html)
-            html = html.replace('href="'+HOST+'?lang=ru"','href="'+HOST+suffix+'"')
-            html = html.replace('href="/floating-tree-studio/?lang=ru"',f'href="/floating-tree-studio/{suffix}"')
+            html = html.replace('href="'+HOST+'"','href="'+HOST+suffix+'"') if folder==ROOT else html
+            html = html.replace('href="/floating-tree-studio/"',f'href="/floating-tree-studio/{suffix}"')
             if lang=='en':
                 html = html.replace('»','”').replace('«','“')
                 html = re.sub(r'(\d),(\d+ m)',r'\1.\2',html)
             else:
                 html = re.sub(r'<summary>(?=[^<]+\?</summary>)','<summary>¿',html)
                 html = html.replace('"name": "Cómo ', '"name": "¿Cómo ').replace('"name": "Cuánto ', '"name": "¿Cuánto ').replace('"name": "Por qué ', '"name": "¿Por qué ')
+        names = {'ru':'Русский','en':'English','es':'Español'}
+        alternatives = ' · '.join(
+            f'<a lang="{code}" hreflang="{code}" href="{address}{path}">{names[code]}</a>'
+            for code,path in LANGS.items() if code != lang)
+        html = html.replace('</footer>',f'<nav class="language-links">{alternatives}</nav></footer>')
         target = folder / suffix
         target.mkdir(exist_ok=True)
         for block in re.findall(r'<script type="application/ld\+json">(.*?)</script>',html,re.S):

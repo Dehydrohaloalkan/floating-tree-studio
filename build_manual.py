@@ -54,6 +54,7 @@ def stylesheet(match):
 def build(folder=DIST):
     html = (folder / 'index.html').read_text().replace('href="../','href="./').replace('src="../','src="./')
     html = html.replace('<script src="./preferences.js"></script>', '<script>globalThis.PODVES_MANUAL_ONLY=true;'+(DIST/'preferences.js').read_text()+'</script>')
+    html = re.sub(r'<nav class="language-links">.*?</nav>', '', html)
     # Standalone copies must never request remote ads.
     html = re.sub(r'<!-- Yandex Autoplacement .*?<!-- End Yandex -->\n', '', html, flags=re.S)
     html = re.sub(r'<!-- Yandex\.Metrika counter -->.*?<!-- /Yandex\.Metrika counter -->\n', '', html, flags=re.S)
