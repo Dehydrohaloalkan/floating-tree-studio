@@ -420,22 +420,20 @@ function activate(project){
   $('filter').value='all';
   gallery();tab('scene');
 }
-function preview(visible){
+function preview(visible,project){
   const host=$('scene');
   if(visible){
     $('showcase').append(host);
     host.hidden=false;
-    // Shorter suspension and warm glass for the cover only.
-    const ornaments=initialItems();
-    const shift=Math.min(...ornaments.map(o=>o.drop))-6;
-    for(const o of ornaments)o.drop-=shift;
-    const palette={glitterIce:'#eab765',pearl:'#fff0cd',mirror:'#f6c575',ribbedPearl:'#ac233a',
-      spiralPearl:'#bd2841',facetedStar:'#ffbd42',ribbedStar:'#f0aa53',pinkFinial:'#bd263c'};
-    const coverTypes={...types};
-    for(const [key,color] of Object.entries(palette))coverTypes[key]={...types[key],color};
-    scene.update(ornaments,coverTypes,{...initialSettings,grid:false},null);
+    const {height}=measureTree(project.items);
+    const ruler=$('tree-ruler');
+    ruler.firstElementChild.textContent=fmt(height)+' см';
+    scene.update(project.items,types,{...project.settings,grid:false},null);
+    scene.measure({ruler});
     scene.reset();
+    scene.zoom(1.1);
   }else if(host.parentElement===$('showcase')){
+    scene.measure(null);
     $('stage').prepend(host);
     $('camera').value='perspective';
     scene.reset();

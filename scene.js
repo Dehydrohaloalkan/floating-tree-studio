@@ -586,6 +586,7 @@ export function createScene(host, onSelect) {
       ctx.restore();
     }
   }
+  let measurement=null;
   function draw() {
     frame = 0;
     if (!width || !height) return;
@@ -598,6 +599,21 @@ export function createScene(host, onSelect) {
     ceilingLabel.style.top = anchor.y + 'px';
     ceilingLabel.style.transform = 'translate(-50%,calc(-100% - 4px))';
     if (renderer) renderer.render(scene,camera); else if (ctx) renderFallback();
+    if(measurement){
+      const {ruler}=measurement;
+      // Use the visible silhouette for the ticks, but keep the physical height in the label.
+      let top=Infinity,bottom=-Infinity,right=0;
+      for(const item of items){
+        const p=bodyPixels(item);
+        top=Math.min(top,p.y-p.h/2);
+        bottom=Math.max(bottom,p.y+p.h/2);
+        right=Math.max(right,p.x+p.w/2);
+      }
+      ruler.hidden=top<0 || bottom>height || bottom-top<72 || Math.abs(camera.getWorldDirection(v3()).y)>.7;
+      ruler.style.top=top+'px';
+      ruler.style.height=(bottom-top)+'px';
+      ruler.style.left=Math.min(host.parentElement.clientWidth-40,host.offsetLeft+right+Math.min(width*.14,72))+'px';
+    }
     showMarker();
   }
   function invalidate() {if (!frame) frame = requestAnimationFrame(draw);}
@@ -644,6 +660,11 @@ export function createScene(host, onSelect) {
   canvas.addEventListener('pointercancel',release);
   return {
     update,
+    measure(next){
+      measurement=next;
+      controls.enableZoom=!next;
+      invalidate();
+    },
     reset() {view='perspective';reframe(true);},
     setView(next) {view=next;reframe(true);},
     zoom(factor) {

@@ -114,7 +114,7 @@ export async function setupWizard({example,activate,onNotice,preview}) {
     const landing=!started&&!draft.example&&draft.step===1&&!sources().length&&!draft.batchForm;
     $('welcome').hidden=!landing;
     $('switch-set').hidden=landing;
-    preview(landing);
+    preview(landing,landing ? savedExample() : null);
     const editing=draft.example||draft.step===4;
     wizard.hidden=draft.example||landing;
     $('editor').hidden=!editing;
