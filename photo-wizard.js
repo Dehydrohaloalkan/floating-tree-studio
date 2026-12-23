@@ -1,7 +1,6 @@
 import {downloadProjectFile,readProjectFile} from './project-file.js';
 import {shapes,manualEntry,batchThumbnail} from './manual-batches.js';
 import {openDraftStore} from './draft-store.js';
-import {recognizePhoto} from './recognition-endpoint.js';
 import {initialSettings,photoTiers,shuffleTree,layoutIssues} from './model.js';
 
 const $ = id => document.getElementById(id);
@@ -35,18 +34,6 @@ async function readPhoto(file) {
 }
 
 // Keep the larger photo for editing and printing. Send a lighter copy over the public tunnel.
-async function recognitionImage(source) {
-  if (source.length < 160000) return source;
-  const img = await imageElement(source);
-  const scale = Math.min(1,1200/Math.max(img.naturalWidth,img.naturalHeight));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1,Math.round(img.naturalWidth*scale));
-  canvas.height = Math.max(1,Math.round(img.naturalHeight*scale));
-  canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
-  const result = canvas.toDataURL('image/webp',.72);
-  return result.startsWith('data:image/webp;') ? result : canvas.toDataURL('image/jpeg',.65);
-}
-
 function normalizeBox(box) {
   if (![box.x,box.y,box.width,box.height].every(Number.isFinite) || box.width<=0 || box.height<=0) return null;
   const width = clamp(box.width,.005,1), height = clamp(box.height,.005,1);
@@ -73,7 +60,7 @@ function thumbFor(img,mark) {
   return canvas.toDataURL('image/jpeg',.78);
 }
 
-export async function setupWizard({example,activate,onNotice}) {
+export async function setupWizard({example,activate,onNotice,preview}) {
   const panel=$('wizard-panel'), message=$('wizard-message'), wizard=$('wizard');
   let store,stored,images=new Map(),storageFailure=false;
   try {
@@ -117,9 +104,19 @@ export async function setupWizard({example,activate,onNotice}) {
   function page(title,lead,contents) {
     panel.innerHTML='<section class="wiz-card"><h1 id="wizard-title" tabindex="-1">'+title+'</h1><p>'+lead+'</p>'+contents+'</section>';
   }
+  let started=false;
+  $('start').onclick=()=>{
+    started=true;show();
+    $('new-batch').click();
+  };
+  $('demo').onclick=()=>$('switch-set').click();
   function show() {
+    const landing=!started&&!draft.example&&draft.step===1&&!sources().length&&!draft.batchForm;
+    $('welcome').hidden=!landing;
+    $('switch-set').hidden=landing;
+    preview(landing);
     const editing=draft.example||draft.step===4;
-    wizard.hidden=draft.example;
+    wizard.hidden=draft.example||landing;
     $('editor').hidden=!editing;
     $('photo').hidden=!editing;
     $('photo').querySelector('span').textContent=draft.example?'Фото набора':'Состав набора';
@@ -136,7 +133,7 @@ export async function setupWizard({example,activate,onNotice}) {
       if(n===draft.step)button.setAttribute('aria-current','step');
       else button.removeAttribute('aria-current');
     }
-    if(!editing) {
+    if(!editing&&!landing) {
       if(draft.step===1)uploadPage();
       else if(draft.step===2)reviewPage();
       else topPage();
@@ -158,13 +155,13 @@ export async function setupWizard({example,activate,onNotice}) {
   function bind(id,handler) {$(id).onclick=handler;}
   function uploadPage() {
     const entries=draft.photos.map((p,i)=>'<li class="wiz-photo"><img alt="" src="'+images.get(p.id)+'"><span>Фото '+(i+1)+' · '+escape(p.name)+'</span><button type="button" class="button plain" data-remove="'+p.id+'">Убрать фото</button></li>').join('');
-    const photoInput=manualOnly ? '' : '<h2>Добавить по фотографиям</h2><p>Снимите игрушки отдельно друг от друга. Для нескольких кадров используйте общий образец размера.</p>'+
+    const photoInput=manualOnly ? '' : '<h2>Разметить фото вручную</h2><p>Снимки остаются в браузере. Для нескольких кадров используйте общий образец размера.</p>'+
       '<label class="wiz-file">Добавить одно или несколько фото<input id="my-files" type="file" accept="image/*" multiple></label>';
     const photoSection=photoInput||entries ? '<section>'+photoInput+(manualOnly?'<h2>Фото из проекта</h2>':'')+'<ul class="wiz-photos">'+entries+'</ul></section>' : '';
     const portableDownload=manualOnly ? '' : '<a class="button plain" href="./manual.html" download="Парящая ёлка.html">Скачать автономную версию</a>';
-    page('Соберите свой набор',manualOnly ? 'Добавьте игрушки вручную или загрузите сохранённый проект.' : 'Добавьте фотографии, одинаковые игрушки вручную или совместите оба способа.',
+    page('Ваши украшения',manualOnly ? 'Добавьте игрушки вручную или загрузите сохранённый проект.' : 'Для одинаковых украшений достаточно одной партии. Для разных размеров можно разметить фото.',
       '<div'+(photoSection?' class="source-columns"':'')+'>'+photoSection+'<section id="manual-entry"></section></div><div class="wiz-actions">'+
-      primary('review',draft.photos.length?'Перейти к разметке':'Проверить экземпляры')+
+      primary('review',draft.photos.length?'Перейти к разметке':'Проверить размеры')+
       (!draft.photos.length&&included().length?secondary('manual-top','К выбору верхушки'):'')+portableDownload+'</div>');
     manualEntry({draft,host:$('manual-entry'),save,changed:()=>{touch();show();},escape,option,busy});
     if($('manual-top'))bind('manual-top',()=>go(3));
@@ -203,27 +200,6 @@ export async function setupWizard({example,activate,onNotice}) {
       };
     }
     bind('review',()=>go(2));
-  }
-  async function recognize(photos) {
-    if(busy)return;
-    busy=true;
-    for(const photo of photos) {
-      draft.photoId=photo.id;activeMark=null;placing=false;
-      transient=photo.job?'Проверяем запрос для «'+photo.name+'»…':'Отправляем «'+photo.name+'»…';show();
-      try {
-        const image=await recognitionImage(images.get(photo.id));
-        const items=await recognizePhoto(photo,image,save,()=>{
-          transient='Фото «'+photo.name+'» получено. Ждём разметку…';paintMessage();
-        });
-        photo.marks=items.map(normalizeBox).filter(Boolean).map(m=>({...m,id:draft.nextId++}));
-        photo.status='ready';photo.error=photo.marks.length?'':'Украшения не найдены. Добавьте их вручную или повторите распознавание.';
-        draft.revision++;
-      } catch(err) {
-        photo.status='failed';photo.error=err.message;
-      }
-      await save();
-    }
-    busy=false;transient='';show();
   }
   function addMark(photo) {
     const mark={...normalizeBox({x:.5,y:.5,width:.12,height:clamp(.12*photo.width/photo.height,.015,1),shape:'ball',color:'#bf4141',name:'Шар'}),id:draft.nextId++};
@@ -265,7 +241,6 @@ export async function setupWizard({example,activate,onNotice}) {
   function reviewPage() {
     if(currentPhoto()?.manual){manualReview();return;}
     const p=currentPhoto(), m=p.marks.find(item=>item.id===activeMark)||p.marks[0];
-    const pending=manualOnly ? [] : draft.photos.filter(photo=>!photo.marks.length && photo.status!=='ready');
     const boxes=p.marks.map(mark=>'<button type="button" class="wiz-box'+(mark.excluded?' excluded':'')+(placing?' placing':'')+'" data-mark="'+mark.id+'" aria-label="Выбрать украшение № '+mark.id+'" aria-pressed="'+(m===mark)+'" style="left:'+mark.x*100+'%;top:'+mark.y*100+'%;width:'+mark.width*100+'%;height:'+mark.height*100+'%"><span>'+mark.id+'</span></button>').join('');
     const availableDuplicates=originals().filter(other=>!p.marks.includes(other));
     const usedAsOriginal=m && draft.photos.some(photo=>photo.marks.some(mark=>mark.duplicateOf===m.id));
@@ -286,19 +261,15 @@ export async function setupWizard({example,activate,onNotice}) {
     const scale=p.marks.length?'<h3>Масштаб снимка</h3><div class="wiz-fields"><label>Образец<select id="ref-mark">'+option('','Оценить по фото',!p.reference)+markOptions(p.marks,p.reference)+'</select></label>'+
       '<label>Ширина образца, см<input type="number" id="ref-size" min=".1" max="100" step=".1" value="'+p.referenceCm+'" '+(p.reference?'':'disabled')+'></label></div>'+
       '<p class="wiz-help">Без образца принимаем ширину самой широкой игрушки за 8 см. Общий образец можно связать с игрушкой на другом снимке.</p>':'';
-    page('Разметка и размеры',manualOnly ? 'Проверьте размеры и рамки игрушек на сохранённом снимке.' : 'Для авторазметки выбранные снимки будут отправлены в OpenAI. Проверьте найденные рамки или добавьте игрушки вручную.',
+    page('Разметка и размеры',manualOnly ? 'Проверьте размеры и рамки игрушек на сохранённом снимке.' : 'Отметьте каждую игрушку рамкой. Для точного масштаба укажите ширину одной из них.',
       '<div class="wiz-split"><div><label>Фото или партия<select id="edit-photo">'+photoOptions()+'</select></label>'+
       '<div class="wiz-canvas" id="wiz-map"><img alt="Игрушки на выбранном снимке" src="'+images.get(p.id)+'">'+boxes+'</div></div>'+
-      '<div class="wiz-tools">'+(p.error?'<p role="status">'+escape(p.error==='Failed to fetch'?'Не удалось получить ответ сервера. Фото осталось в браузере. Попробуйте ещё раз.':p.error)+'</p>':'')+
-      '<div class="wiz-actions">'+(pending.length?primary('recognize',pending.length===1 && pending[0].job?'Продолжить распознавание':'Распознать '+(pending.length>1?'фото ('+pending.length+')':'фото')):'')+
-      (!manualOnly&&!p.marks.length&&!pending.includes(p)?secondary('retry-recognize','Повторить распознавание'):'')+secondary('add-mark','Добавить игрушку')+'</div>'+
+      '<div class="wiz-tools"><div class="wiz-actions">'+primary('add-mark','Добавить игрушку')+'</div>'+
       attrs+scale+(!p.marks.length?secondary('empty','На фото нет игрушек'):'')+'</div></div>'+
       '<p class="wiz-readout">В ёлке '+included().length+' из '+originals().length+' размеченных игрушек.</p>'+
       '<div class="wiz-actions">'+secondary('prev-step','К набору')+primary('next-step','К выбору верхушки')+'</div>');
     if(busy) {for(const el of panel.querySelectorAll('button,input,select'))el.disabled=true;return;}
     bindReviewSource();
-    if($('recognize'))bind('recognize',()=>recognize(pending));
-    if($('retry-recognize'))bind('retry-recognize',()=>recognize([p]));
     if($('empty'))bind('empty',()=>{p.status='ready';p.error='';touch();show();});
     bind('add-mark',()=>addMark(p));
     $('wiz-map').onclick=e=>{
@@ -347,7 +318,7 @@ export async function setupWizard({example,activate,onNotice}) {
       '<p>≈ '+cm(dims.width)+' × '+cm(dims.height)+' см</p>'+
       (buildBounds?'<div class="wiz-fields"><label>Радиус основания, см<input type="number" id="build-radius" min=".1" max="100" step=".1" required value="'+buildBounds.radius+'"></label>'+
         '<label>Высота ёлки, см<input type="number" id="build-height" min=".1" max="1000" step=".1" required value="'+buildBounds.height+'"></label></div>':'')+
-      '<div class="wiz-actions">'+secondary('prev-step','К разметке')+primary('build-set','Открыть мою ёлку')+'</div></div></div>');
+      '<div class="wiz-actions">'+secondary('prev-step','К размерам')+primary('build-set','Открыть мою ёлку')+'</div></div></div>');
     $('top-mark').onchange=e=>{draft.topId=Number(e.target.value);touch();show();};
     bind('prev-step',()=>go(2));
     bind('build-set',async()=>{
@@ -374,7 +345,7 @@ export async function setupWizard({example,activate,onNotice}) {
         }
         for(const batch of draft.batches) {
           const key=batch.id;
-          types[key]={shape:batch.shape,name:batch.name,finish:'satin',color:batch.color,thumb:batchThumbnail(batch)};
+          types[key]={shape:batch.shape,name:batch.name,finish:batch.finish||'satin',color:batch.color,thumb:batchThumbnail(batch)};
           for(const mark of batch.marks){
             if(mark.excluded)continue;
             items.push({...measurements(batch,mark),id:mark.id,type:key,pinned:mark.id===tip.id,batchId:batch.id,drop:30});
@@ -419,7 +390,7 @@ export async function setupWizard({example,activate,onNotice}) {
         draft.layout={revision:draft.revision,types,items,settings};
         busy=false;go(4);
       } catch {
-        busy=false;transient='Не удалось собрать модель из сохранённых снимков. Проверьте фотографии.';show();
+        busy=false;transient='Не удалось собрать модель из этого набора. Проверьте размеры и состав набора.';show();
       }
     });
   }
@@ -436,7 +407,7 @@ export async function setupWizard({example,activate,onNotice}) {
     const file=e.target.files[0];e.target.value='';
     if(!file||busy)return;
     busy=true;fileStatus.textContent='Проверяем файл…';
-    $('editor').inert=true;wizard.inert=true;
+    $('welcome').inert=true;$('editor').inert=true;wizard.inert=true;
     const toolbar=$('switch-set').parentElement;
     const controls=[...toolbar.querySelectorAll('button,input')];
     const disabled=controls.map(el=>el.disabled);
@@ -456,7 +427,7 @@ export async function setupWizard({example,activate,onNotice}) {
       fileStatus.textContent=err?.message==='conflict'?'Другая вкладка сохранила изменения. Обновите страницу перед загрузкой.':
         err?.message || 'Не удалось загрузить файл проекта.';
     }finally{
-      busy=false;wizard.inert=false;$('editor').inert=false;
+      busy=false;$('welcome').inert=false;wizard.inert=false;$('editor').inert=false;
       controls.forEach((el,i)=>el.disabled=disabled[i]);
       if(imported){
         show();
@@ -472,6 +443,7 @@ export async function setupWizard({example,activate,onNotice}) {
     draft.example=!draft.example;
     void save();show();
     if(draft.example)activate(savedExample());
+    else if(!started&&!sources().length&&!draft.batchForm)$('start').click();
     else if(draft.step===4 && draft.layout)activate(draft.layout);
     else $('wizard-title')?.focus();
   };

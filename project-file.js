@@ -40,12 +40,13 @@ function photo(v) {
     marks:list(v.marks).map(m=>mark(m,false)),status:one(v.status,['new','ready','failed']),reference:defaulted(v.reference,id,null),
     referenceCm:width(v.referenceCm),error:defaulted(v.error,s=>text(s,2048),'')};
 }
+const finish=v=>defaulted(v,x=>one(x,['satin','mirror','glitter']),'satin');
 function batch(v) {
   record(v);
   const marks=list(v.marks,300).map(m=>mark(m,true));
   check(marks.length>0,'пустая партия');
   return {id:matches(v.id,/^b[1-9]\d{0,14}$/,'номер партии'),manual:true,name:text(v.name),userName:defaulted(v.userName,text,''),
-    shape:shape(v.shape),color:color(v.color),width:width(v.width),height:height(v.height),enteredHeight:inputNumber(v.enteredHeight??''),marks};
+    shape:shape(v.shape),color:color(v.color),finish:finish(v.finish),width:width(v.width),height:height(v.height),enteredHeight:inputNumber(v.enteredHeight??''),marks};
 }
 // A user can export their unfinished number input (including an empty or out-of-range value).
 function inputNumber(v) {
@@ -55,7 +56,7 @@ function inputNumber(v) {
 function batchForm(v) {
   if(!v)return null;
   record(v);
-  const form={shape:shape(v.shape),color:color(v.color),width:inputNumber(v.width),height:inputNumber(v.height),quantity:inputNumber(v.quantity),name:text(v.name)};
+  const form={shape:shape(v.shape),color:color(v.color),finish:finish(v.finish),width:inputNumber(v.width),height:inputNumber(v.height),quantity:inputNumber(v.quantity),name:text(v.name)};
   if(v.id!=null)form.id=sourceId(v.id);
   return form;
 }

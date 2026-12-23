@@ -77,3 +77,54 @@ dialog::backdrop{overflow:hidden}
   .top-inner{height:auto;min-height:60px;flex-wrap:wrap;padding-block:8px;row-gap:5px}
   .header-actions{max-width:100%;flex-wrap:wrap}
 }
+
+/* The opening example shares the editor's renderer and camera controls. */
+:root{--bg:#f7f6f0;--green:#124840;--border:#dedfd6}
+#welcome{padding-block:26px 40px}
+.hero{isolation:isolate;position:relative;display:grid;grid-template-columns:52% 48%;align-items:center;color:#fffaf0;border-radius:26px;overflow:hidden;background:radial-gradient(ellipse at 75% 48%,#36655b 0,#15443d 32%,#0b302d 65%,#082925)}
+.hero:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(1.6px 1.6px at 12% 39%,#ffedbc,transparent),radial-gradient(2px 2px at 73% 80%,#fff8,transparent),radial-gradient(1px 1px at 40% 15%,#fff9,transparent);background-size:193px 137px,267px 241px,81px 97px;mask-image:linear-gradient(90deg,transparent 25%,black)}
+.copy{padding:52px 0 52px clamp(32px,5vw,85px);z-index:1}
+.eyebrow{display:flex;align-items:center;gap:14px;text-transform:uppercase;letter-spacing:.22em;font-size:12px;font-weight:600;color:#efd09d}
+.eyebrow:before{content:'';height:1px;width:36px;background:currentColor}
+.hero h1{font:normal clamp(40px,5.55vw,88px)/1 Georgia,'Times New Roman',serif;letter-spacing:-.048em;margin:28px 0 22px}
+.hero em{color:#f6d5a0}
+.hero p{font-size:clamp(16px,1.3vw,20px);line-height:1.55;max-width:45ch;color:#d4e4dc;margin:0}
+.choices{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+.choices button{padding:0 23px;min-height:50px;border-radius:12px;font-size:15px}
+#start{background:#ffdfab;color:#18332a;gap:18px}
+#start span{font-size:22px}
+#demo{border:1px solid #fff6;color:white}
+#start:hover{background:#fff1ce}
+#demo:hover{background:#ffffff18}
+#showcase{position:relative;align-self:stretch;min-height:clamp(470px,43vw,640px)}
+#showcase #scene{background:transparent!important;inset:2% 5% 2% -5%}
+.steps-info{display:grid;grid-template-columns:repeat(3,1fr);margin:34px 0}
+.steps-info article{padding:4px clamp(20px,3vw,52px);border-left:1px solid #d4d7cc}
+.steps-info article:first-child{border:0}
+.steps-info b{font:italic 24px Georgia,serif;color:#947040}
+.steps-info h2{margin:10px 0;font-size:21px;letter-spacing:-.04em}
+.steps-info p{margin:0;font-size:15px;line-height:1.55;color:#52655e}
+.source-columns:has(#manual-entry){grid-template-columns:1.35fr 1fr}
+#manual-entry{order:-1}
+.source-columns>#manual-entry{border:0;padding:0}
+#new-batch{margin-top:12px;background:#dcece3}
+#wizard-panel:has(#batch-form) .wiz-card>.wiz-actions{display:none}
+body:has(#welcome:not([hidden])) .brand-desc{display:none}
+@media(max-width:760px){
+ #welcome{padding-top:12px}
+ .hero,.steps-info,.source-columns:has(#manual-entry){grid-template-columns:1fr}
+ .copy{padding:29px 22px 0}
+ .hero h1{font-size:clamp(36px,10.4vw,60px);margin:17px 0}
+ .hero{border-radius:18px;background:radial-gradient(ellipse at 50% 75%,#346457,#0b302d 60%)}
+ .hero p{font-size:15px}
+ .choices{margin-top:20px;gap:8px}
+ .choices button{font-size:13px;min-height:43px;padding:0 12px}
+ #start{gap:7px}
+ #showcase{min-height:clamp(295px,89vw,420px)}
+ #showcase #scene{inset:0 12%}
+ .steps-info{margin:10px 0}
+ .steps-info article{padding:18px 14px;border:0;border-bottom:1px solid var(--border)}
+ .steps-info b{float:left;margin-right:14px}
+ .steps-info h2{margin:2px 0 10px}
+ .source-columns{gap:22px}
+}

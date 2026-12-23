@@ -56,6 +56,7 @@ function finishLayoutChange(before){
   return saved;
 }
 function choosePosition(id){
+  if(!$('welcome').hidden)return;
   if(!swapping){select(id);return;}
   const item=itemById.get(Number(id));
   if(!item)return;
@@ -320,13 +321,13 @@ $('size').onclick=()=>{
 };
 $('guide').onclick=()=>{
   const manual=globalThis.PODVES_MANUAL_ONLY;
-  const source=manual ? '' : ' Можно загрузить одно или несколько фото. На шаге «Проверка» нажмите «Распознать фото».';
+  const source=manual ? '' : ' Фотографии можно разметить вручную на шаге «Проверка».';
   const scale=manual ? '' : ' Для размеров по фото выберите образец и укажите его измеренную ширину.';
   openDialog('Как пользоваться','<ol class="guide-steps">'+
-    '<li><strong>Набор.</strong> Нажмите «Добавить партию» и задайте форму, цвет, размер и количество. Для другого цвета добавьте ещё одну партию.'+source+'</li>'+
+    '<li><strong>Игрушки.</strong> Задайте форму, покрытие, цвет, размер и количество. Для другого цвета добавьте ещё одну партию.'+source+'</li>'+
     '<li><strong>Проверка.</strong> Уточните размеры игрушек. Чтобы убрать украшение, снимите галочку «Включить в ёлку».'+scale+'</li>'+
     '<li><strong>Верхушка.</strong> Выберите игрушку и нажмите «Открыть мою ёлку». Она останется сверху при перемешивании.</li>'+
-    '<li><strong>Моя ёлка.</strong> В «Настройках» задайте ширину и глубину основания и радиус круга. Выберите «Кольца» для ярусов или «Россыпь» для разных высот. Нажмите «Перемешать», чтобы подобрать новую расстановку.</li></ol>'+
+    '<li><strong>Модель.</strong> В «Настройках» задайте ширину и глубину основания и радиус круга. Выберите «Кольца» для ярусов или «Россыпь» для разных высот. Нажмите «Перемешать», чтобы подобрать новую расстановку.</li></ol>'+
     '<p>Проект сохраняется в этом браузере. Чтобы передать его другому человеку, выберите «Файл проекта» → «Сохранить в файл». Получатель открывает его через «Загрузить из файла».</p>'+
     '<p>Для сборки нажмите «Скачать комплект» в редакторе. В комплекте есть схема отверстий и длины лесок.</p>');
 };
@@ -419,4 +420,25 @@ function activate(project){
   $('filter').value='all';
   gallery();tab('scene');
 }
-wizard=await setupWizard({example:()=>globalThis.PODVES_MANUAL_ONLY?{items:initialItems(),settings:{...initialSettings}}:loadProject(),activate,onNotice:notify});
+function preview(visible){
+  const host=$('scene');
+  if(visible){
+    $('showcase').append(host);
+    host.hidden=false;
+    // Shorter suspension and warm glass for the cover only.
+    const ornaments=initialItems();
+    const shift=Math.min(...ornaments.map(o=>o.drop))-6;
+    for(const o of ornaments)o.drop-=shift;
+    const palette={glitterIce:'#eab765',pearl:'#fff0cd',mirror:'#f6c575',ribbedPearl:'#ac233a',
+      spiralPearl:'#bd2841',facetedStar:'#ffbd42',ribbedStar:'#f0aa53',pinkFinial:'#bd263c'};
+    const coverTypes={...types};
+    for(const [key,color] of Object.entries(palette))coverTypes[key]={...types[key],color};
+    scene.update(ornaments,coverTypes,{...initialSettings,grid:false},null);
+    scene.reset();
+  }else if(host.parentElement===$('showcase')){
+    $('stage').prepend(host);
+    $('camera').value='perspective';
+    scene.reset();
+  }
+}
+wizard=await setupWizard({preview,example:()=>globalThis.PODVES_MANUAL_ONLY?{items:initialItems(),settings:{...initialSettings}}:loadProject(),activate,onNotice:notify});

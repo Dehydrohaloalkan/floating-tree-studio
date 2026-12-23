@@ -51,7 +51,7 @@ function sculptedBody(shape) {
       [.18,.38],[.09,.425],[0,.43]];
     return new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),64);
   }
-  const geo = new THREE.SphereGeometry(0.5, 96, 48);
+  const geo = new THREE.SphereGeometry(0.5, shape === "ribbedBall" ? 170 : 96, shape === "pinecone" ? 98 : 48);
   const points = geo.attributes.position;
   for (let i = 0; i < points.count; i++) {
     const x = points.getX(i), y = points.getY(i), z = points.getZ(i);
@@ -59,7 +59,7 @@ function sculptedBody(shape) {
     const phi = Math.atan2(z, x);
     let radius = Math.hypot(x, z);
     if (shape === 'icicle') {
-      radius = 0.98 * Math.pow(t, 1.7) * Math.pow(Math.sin(Math.PI * t), 0.6);
+      radius = (0.94 + .06*Math.cos(10*phi+12*t)) * Math.pow(t, 1.7) * Math.pow(Math.sin(Math.PI * t), 0.6);
     } else if (shape === 'finial' || shape === 'shell') {
       radius = 0.5 * Math.pow(Math.sin(Math.PI * t), 0.82) * (0.66 + 0.66 * t);
       radius *= 0.94 + 0.06 * Math.cos(14 * phi + t * 1.4);
@@ -136,7 +136,7 @@ function starBody(shape) {
 
 function studioEnvironment(renderer) {
   // A small linear HDR studio map gives mirror ornaments real softbox reflections.
-  const width = 256, height = 128, data = new Float32Array(width * height * 4);
+  const width = 512, height = 256, data = new Float32Array(width * height * 4);
   const boxes = [
     [0.15, 0.37, 0.055, 0.13, [4.2, 5.4, 6.8]],
     [0.38, 0.30, 0.10, 0.052, [2.5, 3.2, 3.7]],
@@ -307,8 +307,16 @@ export function createScene(host, onSelect) {
   sparkGeometry.setAttribute('color',new THREE.Float32BufferAttribute(sparkColors,3));
   const sparkMaterial = new THREE.PointsMaterial({vertexColors:true, size:.15, transparent:true, opacity:.82, depthWrite:false});
   const metal = new THREE.MeshStandardMaterial({color: 0xc5d1cf, metalness: 0.93, roughness: 0.24});
-  const cap = new THREE.CylinderGeometry(0.49, 0.52, 1, 12, 1);
-  const loop = new THREE.TorusGeometry(0.38, 0.092, 6, 18);
+  const cap = new THREE.LatheGeometry(
+    [[0,-.5],[.5,-.5],[.53,-.42],[.53,-.33],[.48,-.29],[.46,.28],[.49,.32],[.49,.4],[.4,.5],[0,.5]]
+      .map(([r,y])=>new THREE.Vector2(r,y)),48);
+  const pos=cap.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const scale=1+.045*Math.cos(16*Math.atan2(pos.getX(i),pos.getZ(i)));
+    pos.setXYZ(i,pos.getX(i)*scale,pos.getY(i),pos.getZ(i)*scale);
+  }
+  cap.computeVertexNormals();
+  const loop = new THREE.TorusGeometry(0.38, 0.092, 10, 32);
   const ribbon = new THREE.BoxGeometry(1,1,1);
   function appearance(type) {
     const cacheKey = type.color + type.finish;
@@ -316,8 +324,8 @@ export function createScene(host, onSelect) {
     const specs = type.finish === 'glitter' ?
       {metalness: 0.61, roughness: 0.35, map: glitter, bumpMap: glitter, bumpScale: 0.12} :
       type.finish === 'mirror' ? {metalness: 0.96, roughness: 0.105} :
-        {metalness: 0.64, roughness: 0.32};
-    const material = new THREE.MeshStandardMaterial({color:type.color, ...specs});
+        {metalness: 0.47, roughness: 0.33, clearcoat:.38, clearcoatRoughness:.16};
+    const material = new THREE.MeshPhysicalMaterial({color:type.color, ...specs});
     materials.set(cacheKey, material);
     return material;
   }

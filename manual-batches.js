@@ -1,5 +1,6 @@
 const neutral = {ball:'Шар',ribbedBall:'Рифлёный шар',star:'Гранёная звезда',ribbedStar:'Рифлёная звезда',openStar:'Ажурная звезда',finial:'Луковка',icicle:'Сосулька',bell:'Колокольчик',heart:'Сердце',gift:'Подарок',pinecone:'Шишка',snowflake:'Снежинка'};
 export const shapes = Object.freeze(neutral);
+const finishes={satin:'Сатин',mirror:'Зеркало',glitter:'Блёстки'};
 const colors = {'#c23b3b':'красный','#e2b44d':'золотой','#d7dde2':'серебристый','#447ac0':'синий','#36866c':'зелёный','#f1e9d8':'белый'};
 const roundBall=shape=>shape==='ball'||shape==='ribbedBall';
 const heightRatio={icicle:3,pinecone:1.65,bell:1.15,heart:1,gift:1,snowflake:1.05};
@@ -60,13 +61,14 @@ export function batchThumbnail(batch) {
 export function manualEntry({draft,host,save,changed,escape,option,busy}){
   const formState=draft.batchForm;
   const rows=draft.batches.map(batch=>
-    '<li><span class="batch-chip" style="background:'+batch.color+'"></span><span>'+escape(batch.name)+' · '+batch.marks.length+' шт. · '+batch.width+' × '+batch.height+' см</span>'+
+    '<li><span class="batch-chip" style="background:'+batch.color+'"></span><span>'+escape(batch.name)+' · '+finishes[batch.finish||"satin"]+' · '+batch.marks.length+' шт. · '+batch.width+' × '+batch.height+' см</span>'+
     '<button type="button" class="button plain" data-batch="'+batch.id+'">Изменить</button></li>').join('');
-  host.innerHTML='<h2>Добавить вручную</h2><p>Укажите форму, цвет, размер и количество одинаковых игрушек.</p>'+
-    (rows?'<ul class="batch-list">'+rows+'</ul>':'')+'<button type="button" class="button plain" id="new-batch">Добавить партию</button>'+
+  host.innerHTML='<h2>Партии украшений</h2>'+
+    (rows?'<ul class="batch-list">'+rows+'</ul>':'')+'<button type="button" class="button plain" id="new-batch" '+(formState?'hidden':'')+'>Добавить партию</button>'+
     (formState?'<form class="batch-form" id="batch-form" aria-label="Партия украшений"><div class="wiz-fields">'+
     '<label>Форма<select name="shape">'+Object.entries(shapes).map(([v,n])=>option(v,n,v===formState.shape)).join('')+'</select></label>'+
     '<label>Цвет<input name="color" list="batch-colors" type="color" value="'+formState.color+'"></label><datalist id="batch-colors">'+Object.keys(colors).map(color=>option(color,colors[color],false)).join('')+'</datalist>'+
+    '<label class="wide">Покрытие<select name="finish">'+Object.entries(finishes).map(([v,n])=>option(v,n,v===formState.finish)).join('')+'</select></label>'+
     '<label><span id="batch-width-label">Ширина, см</span><input name="width" type="number" step=".1" min=".1" max="100" required value="'+escape(formState.width)+'"></label>'+
     '<label>Высота с ушком, см<input name="height" type="number" step=".1" min=".1" max="150" value="'+escape(formState.height)+'"></label>'+
     '<label>Количество, шт.<input name="quantity" type="number" step="1" min="1" max="300" required value="'+escape(formState.quantity)+'"></label>'+
@@ -81,7 +83,7 @@ export function manualEntry({draft,host,save,changed,escape,option,busy}){
   $('new-batch').onclick=()=>open(blank());
   for(const button of host.querySelectorAll('[data-batch]'))button.onclick=()=>{
     const b=draft.batches.find(batch=>batch.id===button.dataset.batch);
-    open({id:b.id,shape:b.shape,color:b.color,name:b.userName || '',width:b.width,height:b.enteredHeight || '',quantity:b.marks.length});
+    open({id:b.id,shape:b.shape,finish:b.finish,color:b.color,name:b.userName || '',width:b.width,height:b.enteredHeight || '',quantity:b.marks.length});
   };
   if(!formState)return;
   const form=$('batch-form');
@@ -107,7 +109,7 @@ export function manualEntry({draft,host,save,changed,escape,option,busy}){
     if(!batch){batch={id:'b'+draft.nextId,manual:true,marks:[]};draft.batches.push(batch);}
     const shape=f.shape.value,color=f.color.value,userName=f.name.value.trim();
     const name=userName || shapes[shape]+(colors[color]?' · '+colors[color]:'');
-    Object.assign(batch,{shape,color,name,userName,width:f.width.valueAsNumber,enteredHeight:f.height.value,
+    Object.assign(batch,{shape,finish:f.finish.value,color,name,userName,width:f.width.valueAsNumber,enteredHeight:f.height.value,
       height:f.height.value ? f.height.valueAsNumber : Math.min(150,autoHeight(shape,f.width.valueAsNumber))});
     // Trim from the end without reusing IDs. Keep all surviving instance edits.
     const removed=new Set(batch.marks.splice(quantity).map(m=>m.id));
