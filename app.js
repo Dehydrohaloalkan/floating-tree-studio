@@ -360,9 +360,7 @@ $('download').onclick=async()=>{
   const button=$('download'),label=button.querySelector('span');button.disabled=true;label.textContent='Собираем файлы…';
   const snapshot=items.map(o=>({...o})),cfg={...settings};
   try{
-    await downloadKit(snapshot,types,cfg,issues,settings.customSet?wizard.pdfPhotos():null);
-    $('editor').dispatchEvent(new Event('kit-downloaded'));
-    notify(issues.length?'Скачан черновик. Замечания к подвесам указаны в PDF.':'Комплект макета готов к скачиванию.');
+    await downloadKit(snapshot,types,cfg,issues,settings.customSet?wizard.pdfPhotos():null);notify(issues.length?'Скачан черновик. Замечания к подвесам указаны в PDF.':'Комплект макета готов к скачиванию.');
   }catch(err){console.error(err);notify('Не удалось собрать комплект. Попробуйте скачать ещё раз.');}
   finally{button.disabled=false;label.textContent='Скачать комплект';}
 };

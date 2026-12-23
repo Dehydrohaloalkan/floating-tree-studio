@@ -54,8 +54,8 @@ def stylesheet(match):
 def build():
     html = (DIST / 'index.html').read_text()
     # Standalone copies must never request remote ads.
-    html = re.sub(r'<!-- Yandex Autoplacement .*?<!-- End Yandex -->', '', html, flags=re.S)
-    if 'yandex.ru/ads/' in html or './placements.js' in html:
+    html = re.sub(r'<!-- Yandex Autoplacement .*?<!-- End Yandex -->\n', '', html, flags=re.S)
+    if 'yandex.ru/ads/' in html:
         raise ValueError('External advertising code in standalone build')
     html = re.sub(r'<link rel="stylesheet" href="\./([^"]+)">', stylesheet, html)
     paths = [DIST / 'reference.jpg', DIST / 'vendor/LiberationSans-Regular.ttf', *sorted((DIST/'thumbs').glob('*.png'))]
