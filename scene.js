@@ -327,6 +327,11 @@ export function createScene(host, onSelect) {
       type.finish === 'mirror' ? {metalness: 0.96, roughness: 0.105} :
         {metalness: 0.47, roughness: 0.33, clearcoat:.38, clearcoatRoughness:.16};
     const material = new THREE.MeshPhysicalMaterial({color:type.color, ...specs});
+    if(materials.size>=256){
+      const oldest=materials.keys().next().value;
+      materials.get(oldest).dispose();
+      materials.delete(oldest);
+    }
     materials.set(cacheKey, material);
     return material;
   }
@@ -360,6 +365,12 @@ export function createScene(host, onSelect) {
     const direction = ready && !force ? camera.position.clone().sub(controls.target).normalize() : framingDirection(view);
     const ratio = ready && !force ? camera.position.distanceTo(controls.target) / fit : 1;
     fit = distanceToFit(target,direction);
+    if(measurement||view==='close'){
+      const gap=Math.min(...items.map(i=>i.drop));
+      target.y=-(gap+depth)/2;
+      const tangent=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+      fit=Math.max((depth-gap)*(measurement ? .67 : .73),Math.max(...items.map(i=>Math.hypot(i.x,i.z)+i.width/2))*1.22/camera.aspect)/tangent;
+    }
     controls.target.copy(target);
     camera.position.copy(target).addScaledVector(direction, fit * ratio);
     controls.minDistance = Math.max(2, fit * 0.23);
@@ -369,6 +380,31 @@ export function createScene(host, onSelect) {
     controls.update();
     ready = true;
     invalidate();
+  }
+  // Specular glints stay attached to the projected ornaments while the camera turns.
+  const gleam=document.createElement('canvas');
+  gleam.width=gleam.height=128;
+  const brush=gleam.getContext('2d');
+  const halo=brush.createRadialGradient(64,64,0,64,64,64);
+  halo.addColorStop(0,'#fff');halo.addColorStop(.14,'#ffe9c780');halo.addColorStop(1,'#ffd39200');
+  brush.fillStyle=halo;brush.fillRect(0,0,128,128);
+  brush.fillStyle='#fffbec';
+  brush.translate(64,64);
+  for(let i=0;i<4;i++){
+    brush.rotate(Math.PI/2);brush.beginPath();brush.moveTo(-4,0);
+    brush.lineTo(0,i%2?54:40);brush.lineTo(4,0);brush.fill();
+  }
+  const gleamMap=new THREE.CanvasTexture(gleam);
+  const gleamMat=new THREE.SpriteMaterial({map:gleamMap,opacity:.48,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true});
+  const gleams=new THREE.Group();
+  scene.add(gleams);
+  function glint(item){
+    const sparkle=new THREE.Sprite(gleamMat);
+    const star=item.type==='facetedStar' && item.drop<40;
+    const size=item.width*(star ? 2.45 : .86);
+    sparkle.position.set(item.x-(star?0:item.width*.22),-item.drop-item.height*(star ? .53 : .27),item.z+item.width*.49);
+    sparkle.scale.setScalar(size);
+    gleams.add(sparkle);
   }
   function makeModel(item, type) {
     const root = new THREE.Group();
@@ -407,9 +443,11 @@ export function createScene(host, onSelect) {
     halfZ = Math.max(baseRadius, ...items.map(item => Math.abs(item.z) + item.width / 2));
     const live = new Set(items.map(item => item.id));
     for (const [id, m] of models) if (!live.has(id)) {objects.remove(m.root); models.delete(id);}
+    gleams.clear();
     const normal = [], active = [];
     for (const item of items) {
       const type = types[item.type];
+
       let m = models.get(item.id);
       if (!m || m.type !== item.type || m.appearance !== type) {
         if (m) objects.remove(m.root);
@@ -493,12 +531,14 @@ export function createScene(host, onSelect) {
       stroke(a,b,'#b9cbbe74');stroke(b,c,'#b9cbbe74');
       ctx.restore();
     }
+    if(board.visible){
     ctx.beginPath();
     boardRim.forEach((corner,i) => {
       const p = project(corner.x * baseRadius, 0, corner.z * baseRadius);
       if (i === 0) ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y);
     });
     ctx.closePath(); ctx.fillStyle='#d8e3d817'; ctx.fill(); ctx.strokeStyle='#c3d4caa8'; ctx.stroke();
+    }
     const sprites = items.map(item => ({item, ...bodyPixels(item,false)})).sort((a,b) => b.z-a.z);
     if (threads.visible) for (const {item} of sprites) {
       stroke(project(item.x,0,item.z), project(item.x,-item.drop,item.z),item.id === selected ? '#e6cc83b0' : '#b2d2c840');
@@ -588,12 +628,18 @@ export function createScene(host, onSelect) {
     }
   }
   let measurement=null;
-  function draw() {
+  let lastTime=0;
+  function draw(time) {
     frame = 0;
+    if(controls.autoRotate && host.clientWidth){
+      controls.update(Math.min(.05,(time-lastTime)/1000));
+      lastTime=time;
+      invalidate();
+    }
     if (!width || !height) return;
     scene.updateMatrixWorld(true);
     camera.updateMatrixWorld();
-    ceiling.visible = ceilingGap > 0 && Math.abs(camera.getWorldDirection(v3()).y) < 0.96;
+    ceiling.visible = !measurement && ceilingGap > 0 && Math.abs(camera.getWorldDirection(v3()).y) < 0.96;
     const anchor = project(0,ceilingGap,0);
     ceilingLabel.style.display = ceiling.visible && anchor.z > -1 && anchor.z < 1 ? 'block' : 'none';
     ceilingLabel.style.left = anchor.x + 'px';
@@ -611,7 +657,7 @@ export function createScene(host, onSelect) {
         right=Math.max(right,p.x+p.w/2);
       }
       ruler.hidden=top<0 || bottom>height || bottom-top<72 || Math.abs(camera.getWorldDirection(v3()).y)>.7;
-      ruler.style.top=top+'px';
+      ruler.style.top=(top+host.offsetTop)+'px';
       ruler.style.height=(bottom-top)+'px';
       ruler.style.left=Math.min(host.parentElement.clientWidth-40,host.offsetLeft+right+Math.min(width*.14,72))+'px';
     }
@@ -661,10 +707,32 @@ export function createScene(host, onSelect) {
   canvas.addEventListener('pointercancel',release);
   return {
     update,
+    light(a,b){
+      key.color.setHex(a);
+      rim.color.setHex(b);
+      rim.intensity=3.6;
+      invalidate();
+    },
+    spin(enabled){
+      controls.autoRotate=enabled;
+      controls.autoRotateSpeed=1.6;
+      lastTime=performance.now();
+      if(enabled)invalidate();
+    },
+    sample(active){
+      board.visible=edge.visible=!active;
+      controls.enableZoom=!active;
+      canvas.setAttribute('aria-label',active?'Предпросмотр украшения в 3D':editorLabel);
+    },
     measure(next){
       measurement=next;
-      canvas.setAttribute('aria-label',next ? 'Подвесная ёлка из 43 украшений. Высота '+next.ruler.textContent+'. Модель можно вращать.' : editorLabel);
+      gleams.clear();
+      if(next)for(const item of items)if(item.id%7===1||item.id===2||item.id===27)glint(item);
+      canvas.setAttribute('aria-label',next ? 'Подвесная ёлка. Высота '+next.ruler.textContent+'. Модель можно вращать.' : editorLabel);
       controls.enableZoom=!next;
+      board.visible=edge.visible=!next;
+      controls.minPolarAngle=next ? 1.24 : .008;
+      controls.maxPolarAngle=next ? 1.78 : Math.PI*.83;
       invalidate();
     },
     reset() {view='perspective';reframe(true);},
@@ -682,6 +750,7 @@ export function createScene(host, onSelect) {
       for(const g of shapes.values()) g.dispose();
       for(const m of materials.values()) m.dispose();
       for(const x of [metal,cap,loop,ribbon,glitter,sparkGeometry,sparkMaterial,outline,edgeMaterial,ceilingGeometry,ceilingMaterial,grid.geometry,grid.material,board.geometry,board.material]) x.dispose();
+      gleamMap.dispose();gleamMat.dispose();
       env?.dispose(); renderer?.dispose();
       canvas.remove(); marker.remove(); ceilingLabel.remove();
     }

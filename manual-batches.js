@@ -60,12 +60,13 @@ export function batchThumbnail(batch) {
 
 export function manualEntry({draft,host,save,changed,escape,option,busy}){
   const formState=draft.batchForm;
+  document.dispatchEvent(new CustomEvent('batch-preview',{detail:null}));
   const rows=draft.batches.map(batch=>
     '<li><span class="batch-chip" style="background:'+batch.color+'"></span><span>'+escape(batch.name)+' · '+finishes[batch.finish||"satin"]+' · '+batch.marks.length+' шт. · '+batch.width+' × '+batch.height+' см</span>'+
     '<button type="button" class="button plain" data-batch="'+batch.id+'">Изменить</button></li>').join('');
   host.innerHTML='<h2>Партии украшений</h2>'+
     (rows?'<ul class="batch-list">'+rows+'</ul>':'')+'<button type="button" class="button plain" id="new-batch" '+(formState?'hidden':'')+'>Добавить партию</button>'+
-    (formState?'<form class="batch-form" id="batch-form" aria-label="Партия украшений"><div class="wiz-fields">'+
+    (formState?'<div id="sample"></div><form class="batch-form" id="batch-form" aria-label="Партия украшений"><div class="wiz-fields">'+
     '<label>Форма<select name="shape">'+Object.entries(shapes).map(([v,n])=>option(v,n,v===formState.shape)).join('')+'</select></label>'+
     '<label>Цвет<input name="color" list="batch-colors" type="color" value="'+formState.color+'"></label><datalist id="batch-colors">'+Object.keys(colors).map(color=>option(color,colors[color],false)).join('')+'</datalist>'+
     '<label class="wide">Покрытие<select name="finish">'+Object.entries(finishes).map(([v,n])=>option(v,n,v===formState.finish)).join('')+'</select></label>'+
@@ -91,8 +92,14 @@ export function manualEntry({draft,host,save,changed,escape,option,busy}){
     $('batch-width-label').textContent=roundBall(form.elements.shape.value)?'Диаметр, см':'Ширина, см';
     form.elements.height.placeholder='≈ '+Math.min(150,autoHeight(form.elements.shape.value,form.elements.width.valueAsNumber||6));
   };
-  updateLabels();
-  form.oninput=()=>{Object.assign(formState,Object.fromEntries(new FormData(form)));updateLabels();void save();};
+  const preview=()=>{
+    const f=form.elements;
+    const width=Math.min(100,Math.max(.1,f.width.valueAsNumber||6));
+    const height=Math.min(150,Math.max(.1,f.height.valueAsNumber||autoHeight(f.shape.value,width)));
+    document.dispatchEvent(new CustomEvent('batch-preview',{detail:{shape:f.shape.value,color:f.color.value,finish:f.finish.value,width,height}}));
+  };
+  updateLabels();preview();
+  form.oninput=()=>{Object.assign(formState,Object.fromEntries(new FormData(form)));updateLabels();preview();void save();};
   $('close-batch').onclick=()=>open(null);
   if($('remove-batch'))$('remove-batch').onclick=()=>{
     const batch=draft.batches.find(b=>b.id===formState.id);

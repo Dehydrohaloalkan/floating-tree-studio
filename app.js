@@ -1,3 +1,4 @@
+import {winter} from './winter.js';
 import {types} from './inventory.js';
 import {setupWizard} from './photo-wizard.js';
 import {assetUrl} from './asset-url.js';
@@ -24,7 +25,9 @@ let selected=1,mode='scene',timer,previous=null;
 let swapping=false,swapFirst=null;
 const swapButton=$('swap');
 icons();
-const scene=createScene($('scene'),choosePosition);
+const sceneHost=$('scene');
+const scene=createScene(sceneHost,choosePosition);
+const stopSpin=winter(scene);
 function picked(){return itemById.get(selected)}
 function notify(message){clearTimeout(timer);$('toast').textContent=message;timer=setTimeout(()=>$('toast').textContent='',3400);}
 function persist(keepUndo=false,source=null){
@@ -56,7 +59,7 @@ function finishLayoutChange(before){
   return saved;
 }
 function choosePosition(id){
-  if(!$('welcome').hidden)return;
+  if($('editor').hidden)return;
   if(!swapping){select(id);return;}
   const item=itemById.get(Number(id));
   if(!item)return;
@@ -285,6 +288,7 @@ document.addEventListener('keydown',event=>{
   }
 });
 function tab(next){
+  stopSpin();
   mode=next;const plan=next==='plan';
   $('tab-scene').setAttribute('aria-pressed',!plan);$('tab-plan').setAttribute('aria-pressed',plan);
   $('scene').hidden=plan;$('plan').hidden=!plan;
@@ -419,9 +423,37 @@ function activate(project){
   swapping=false;swapFirst=null;previous=null;heightSource=null;radiusSource=null;$('undo').hidden=true;
   $('filter').value='all';
   gallery();tab('scene');
+  scene.setView($('camera').value);
 }
+// Reuse the WebGL context for the single ornament in the batch form.
+document.addEventListener('batch-preview',({detail})=>{
+  if(!detail){
+    if(sceneHost.parentElement?.id==='sample'){
+      $('stage').prepend(sceneHost);
+      scene.sample(false);
+    }
+    return;
+  }
+  const {shape,color,finish,width,height}=detail;
+  const scale=22/Math.max(width,height);
+  const w=width*scale,h=height*scale;
+  const sample=$('sample');
+  const fresh=sceneHost.parentElement!==sample;
+  if(fresh){
+    sample.append(sceneHost);sceneHost.hidden=false;
+    scene.sample(true);
+  }
+  scene.update([{id:1,type:'sample',x:0,z:0,width:w,height:h,drop:(26-h)/2,batchId:'sample'}],
+    {sample:{shape,color,finish}},{baseRadius:0,grid:false,lines:false},null);
+  if(fresh)scene.reset();
+});
 function preview(visible,project){
-  const host=$('scene');
+  stopSpin();
+  const host=sceneHost;
+  if(host.parentElement!==$('stage')&&host.parentElement!==$('showcase')){
+    $('stage').prepend(host);
+    scene.sample(false);
+  }
   if(visible){
     $('showcase').append(host);
     host.hidden=false;
@@ -431,7 +463,7 @@ function preview(visible,project){
     scene.update(project.items,types,{...project.settings,grid:false},null);
     scene.measure({ruler});
     scene.reset();
-    scene.zoom(1.1);
+
   }else if(host.parentElement===$('showcase')){
     scene.measure(null);
     $('stage').prepend(host);

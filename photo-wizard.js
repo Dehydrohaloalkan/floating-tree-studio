@@ -104,18 +104,33 @@ export async function setupWizard({example,activate,onNotice,preview}) {
   function page(title,lead,contents) {
     panel.innerHTML='<section class="wiz-card"><h1 id="wizard-title" tabindex="-1">'+title+'</h1><p>'+lead+'</p>'+contents+'</section>';
   }
-  let started=false;
+  const entry=location.hash;
+  let started=false,home=entry==='#home';
+  $('home-button').onclick=()=>{
+    if(busy)return;
+    home=true;show();window.scrollTo(0,0);
+  };
   $('start').onclick=()=>{
-    started=true;show();
+    home=false;started=true;
+    if(draft.example){draft.example=false;void save();}
+    show();
+    if(draft.step===4 && draft.layout){activate(draft.layout);return;}
+    if(sources().length||draft.batchForm)return;
     $('new-batch').click();
   };
-  $('demo').onclick=()=>$('switch-set').click();
+  $('demo').onclick=()=>{
+    home=false;
+    if(draft.example){show();activate(savedExample());}
+    else $('switch-set').click();
+    window.scrollTo(0,0);
+  };
   function show() {
-    const landing=!started&&!draft.example&&draft.step===1&&!sources().length&&!draft.batchForm;
+    $('start').firstChild.textContent=sources().length||draft.batchForm?'Продолжить проект ':'Создать ёлку ';
+    const landing=home||!started&&!draft.example&&draft.step===1&&!sources().length&&!draft.batchForm;
     $('welcome').hidden=!landing;
     $('switch-set').hidden=landing;
     preview(landing,landing ? savedExample() : null);
-    const editing=draft.example||draft.step===4;
+    const editing=!landing&&(draft.example||draft.step===4);
     wizard.hidden=draft.example||landing;
     $('editor').hidden=!editing;
     $('photo').hidden=!editing;
@@ -430,6 +445,7 @@ export async function setupWizard({example,activate,onNotice,preview}) {
       busy=false;$('welcome').inert=false;wizard.inert=false;$('editor').inert=false;
       controls.forEach((el,i)=>el.disabled=disabled[i]);
       if(imported){
+        home=false;
         show();
         if(draft.example)activate(savedExample());
         else if(draft.step===4)activate(draft.layout);
@@ -450,9 +466,12 @@ export async function setupWizard({example,activate,onNotice,preview}) {
   for(const button of wizard.querySelectorAll('[data-step]'))button.onclick=()=>go(Number(button.dataset.step));
   if(!draft.example && draft.step===4 && !draft.layout)draft.step=1;
   if(!sources().length && draft.step>1)draft.step=1;
+  if(entry==='#studio')draft.example=true;
   show();
-  if(draft.example)activate(savedExample());
-  else if(draft.step===4)activate(draft.layout);
+  if(!home){
+    if(draft.example)activate(savedExample());
+    else if(draft.step===4)activate(draft.layout);
+  }
   return {
     saveExample(items,settings) {
       draft.exampleProject={items,settings};
